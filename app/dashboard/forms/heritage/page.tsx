@@ -80,7 +80,7 @@ export default function HeritageForm() {
       <FieldGroup title="Site & Assessor">
         <Field label="Heritage Site" required error={errors.site_id}>
           <select value={site_id} onChange={e => setSiteId(e.target.value)}
-            style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', padding: '9px 12px', fontSize: '0.875rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const }}>
+            style={{ width: '100%', minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', padding: '10px 12px', fontSize: '0.9rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const }}>
             <option value="">Select heritage site…</option>
             {sites.map(s => <option key={s.id} value={s.id}>{s.site_code} — {s.name}</option>)}
           </select>
@@ -100,7 +100,7 @@ export default function HeritageForm() {
       </FieldGroup>
 
       <FieldGroup title="Structural Element Ratings">
-        {errors.elements && <div style={{ fontSize: '0.72rem', color: '#fca5a5', marginBottom: '10px' }}>{errors.elements}</div>}
+        {errors.elements && <div style={{ fontSize: '0.72rem', color: '#ef4444', marginBottom: '10px' }}>{errors.elements}</div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {STRUCTURAL_ELEMENTS.map(el => (
             <div key={el.key}>
@@ -111,11 +111,12 @@ export default function HeritageForm() {
       </FieldGroup>
 
       <FieldGroup title="Issues Identified">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '8px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {ISSUE_TYPES.map(issue => (
-            <label key={issue} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', background: selectedIssues.includes(issue) ? 'rgba(245,158,11,0.1)' : 'var(--surface)', border: `1px solid ${selectedIssues.includes(issue) ? 'rgba(245,158,11,0.4)' : 'var(--border)'}`, borderRadius: '6px', cursor: 'pointer', fontSize: '0.78rem', color: selectedIssues.includes(issue) ? '#f59e0b' : 'var(--text)', transition: 'all 150ms' }}>
+            <label key={issue} className="min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer text-xs transition-colors"
+              style={{ background: selectedIssues.includes(issue) ? 'rgba(245,158,11,0.1)' : 'var(--surface)', border: `1px solid ${selectedIssues.includes(issue) ? 'rgba(245,158,11,0.4)' : 'var(--border)'}`, color: selectedIssues.includes(issue) ? '#f59e0b' : 'var(--text)' }}>
               <input type="checkbox" checked={selectedIssues.includes(issue)} onChange={() => toggleIssue(issue)}
-                style={{ accentColor: '#f59e0b', width: '14px', height: '14px' }} />
+                style={{ accentColor: '#f59e0b', width: '16px', height: '16px', flexShrink: 0 }} />
               {issue}
             </label>
           ))}

@@ -197,42 +197,43 @@ export default function LayerManagementPage() {
   )
 
   return (
-    <div style={{ padding:'28px', maxWidth:'1200px', fontFamily:'var(--font-jakarta)' }}>
+    <div className="app-page tabular-nums" style={{ maxWidth:'1200px', fontFamily:'var(--font-jakarta)' }}>
 
       {/* ── Header ── */}
-      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:'24px', gap:'16px', flexWrap:'wrap' }}>
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-6">
         <div>
-          <div style={{ display:'flex', alignItems:'center', gap:'10px', marginBottom:'4px' }}>
-            <h1 style={{ fontSize:'22px', fontWeight:'800', color:'#fff', letterSpacing:'-0.3px' }}>GIS Layer Management</h1>
+          <div className="flex flex-wrap items-center gap-2.5 mb-1">
+            <h1 className="text-xl sm:text-[22px] font-extrabold tracking-tight" style={{ color:'var(--text)' }}>GIS Layer Management</h1>
             {/* Live sync badge */}
             <div style={{ display:'flex', alignItems:'center', gap:'5px', padding:'3px 9px', borderRadius:'20px', background:'rgba(16,185,129,0.12)', border:'1px solid rgba(16,185,129,0.3)' }}>
               <span style={{ width:'6px', height:'6px', borderRadius:'50%', background:'#10b981', animation:'livePulse 2s ease-in-out infinite', display:'inline-block' }} />
               <span style={{ fontSize:'11px', fontWeight:'700', color:'#10b981', letterSpacing:'0.5px' }}>LIVE SYNC</span>
             </div>
           </div>
-          <p style={{ fontSize:'13px', color:'#5a7d94' }}>Changes sync instantly to all devices viewing the Park Map</p>
+          <p style={{ fontSize:'13px', color:'var(--text-muted)' }}>Changes sync instantly to all devices viewing the Park Map</p>
           {liveEvent && (
-            <div style={{ marginTop:'6px', display:'flex', alignItems:'center', gap:'6px', fontSize:'12px', color:'#00bcd4' }}>
+            <div style={{ marginTop:'6px', display:'flex', alignItems:'center', gap:'6px', fontSize:'12px', color:'var(--teal)' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               {liveEvent}
             </div>
           )}
         </div>
 
-        <div style={{ display:'flex', gap:'8px', flexWrap:'wrap', alignItems:'center' }}>
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           {canEdit && (
             <>
-              <button onClick={() => bulkToggle(true)} style={{ padding:'8px 14px', border:'1px solid rgba(16,185,129,0.4)', borderRadius:'8px', background:'rgba(16,185,129,0.08)', color:'#10b981', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>
+              <button onClick={() => bulkToggle(true)} className="flex-1 sm:flex-none min-h-[42px] px-3.5 rounded-lg text-xs font-bold cursor-pointer" style={{ border:'1px solid rgba(16,185,129,0.4)', background:'rgba(16,185,129,0.08)', color:'#10b981', fontFamily:'inherit' }}>
                 Show All
               </button>
-              <button onClick={() => bulkToggle(false)} style={{ padding:'8px 14px', border:'1px solid var(--border)', borderRadius:'8px', background:'var(--surface2)', color:'var(--text-dim)', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit' }}>
+              <button onClick={() => bulkToggle(false)} className="flex-1 sm:flex-none min-h-[42px] px-3.5 rounded-lg text-xs font-bold cursor-pointer" style={{ border:'1px solid var(--border)', background:'var(--surface2)', color:'var(--text-dim)', fontFamily:'inherit' }}>
                 Hide All
               </button>
             </>
           )}
           {isAdmin && (
             <button onClick={() => setShowUpload(!showUpload)}
-              style={{ padding:'8px 16px', background:'linear-gradient(135deg,#00bcd4,#0077a8)', border:'none', borderRadius:'8px', color:'#fff', fontSize:'12px', fontWeight:'700', cursor:'pointer', fontFamily:'inherit', display:'flex', alignItems:'center', gap:'6px' }}>
+              className="w-full sm:w-auto min-h-[42px] px-4 rounded-lg text-xs font-bold text-white border-0 cursor-pointer flex items-center justify-center gap-1.5"
+              style={{ background:'linear-gradient(135deg,#00bcd4,#0077a8)', fontFamily:'inherit' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
               Upload Shapefile
             </button>
@@ -242,17 +243,17 @@ export default function LayerManagementPage() {
 
       {/* ── Upload panel ── */}
       {showUpload && isAdmin && (
-        <div style={{ marginBottom:'24px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius: '14px', padding:'20px', boxShadow: 'var(--card-shadow)' }}>
+        <div className="mb-6 rounded-[14px] p-4 sm:p-5" style={{ background:'var(--surface)', border:'1px solid var(--border)', boxShadow: 'var(--card-shadow)' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'14px' }}>
             <div style={{ fontSize:'14px', fontWeight:'700', color:'var(--teal)' }}>Upload New Shapefile Layer</div>
-            <button onClick={() => setShowUpload(false)} style={{ background:'none', border:'none', color:'var(--text-muted)', cursor:'pointer', fontSize:'18px' }}>×</button>
+            <button onClick={() => setShowUpload(false)} aria-label="Close upload panel" className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center" style={{ background:'none', border:'none', color:'var(--text-muted)', cursor:'pointer', fontSize:'18px' }}>×</button>
           </div>
           <ShapefileUploader onDone={() => { setShowUpload(false); fetchLayers() }} />
         </div>
       )}
 
       {/* ── Stats row ── */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:'12px', marginBottom:'24px' }}>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         {[
           { label:'Total Layers', val: layers.length, color:'#00bcd4' },
           { label:'Visible',      val: visibleCount,  color:'#10b981' },
@@ -267,13 +268,14 @@ export default function LayerManagementPage() {
       </div>
 
       {/* ── Search ── */}
-      <div style={{ marginBottom:'20px' }}>
-        <div style={{ position:'relative', maxWidth:'340px' }}>
+      <div className="mb-5">
+        <div className="relative w-full sm:max-w-[360px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" style={{ position:'absolute', left:'12px', top:'50%', transform:'translateY(-50%)', pointerEvents:'none' }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
           <input
             placeholder="Search layers…"
             value={search} onChange={e => setSearch(e.target.value)}
-            style={{ width:'100%', padding:'9px 12px 9px 36px', background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--text)', fontSize:'13px', outline:'none', fontFamily:'inherit' }}
+            className="w-full min-h-[44px] pl-9 pr-3 rounded-lg outline-none text-sm"
+            style={{ background:'var(--surface2)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit' }}
           />
         </div>
         {search && <div style={{ marginTop:'6px', fontSize:'12px', color:'var(--text-muted)' }}>{filtered.length} of {layers.length} layers</div>}
@@ -288,7 +290,7 @@ export default function LayerManagementPage() {
       )}
 
       {/* ── Layer grid ── */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(340px, 1fr))', gap:'14px' }}>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {filtered.map(layer => {
           const isSaving = savingIds.has(layer.id)
           return (
@@ -385,18 +387,20 @@ export default function LayerManagementPage() {
               )}
 
               {/* Actions */}
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', paddingTop:'8px', borderTop:'1px solid var(--border)' }}>
-                <div style={{ display:'flex', gap:'8px' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5" style={{ borderTop:'1px solid var(--border)' }}>
+                <div className="flex items-center gap-2">
                   {/* View on map */}
                   <a href="/dashboard/maps" target="_blank" rel="noopener" title="View on map"
-                    style={{ display:'flex', alignItems:'center', gap:'5px', padding:'5px 10px', border:'1px solid var(--border)', borderRadius:'6px', background:'var(--surface2)', color:'var(--text-dim)', fontSize:'11px', fontWeight:'600', textDecoration:'none' }}>
+                    className="min-h-[38px] px-3 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold no-underline"
+                    style={{ border:'1px solid var(--border)', background:'var(--surface2)', color:'var(--text-dim)' }}>
                     <MapIcon size={12} />
                     Map
                   </a>
                   {canEdit && (
                     <button onClick={() => startRename(layer)}
                        title="Rename layer"
-                      style={{ display:'flex', alignItems:'center', gap:'5px', padding:'5px 10px', border:'1px solid var(--border)', borderRadius:'6px', background:'var(--surface2)', color:'var(--text-dim)', fontSize:'11px', fontWeight:'600', cursor:'pointer', fontFamily:'inherit' }}>
+                      className="min-h-[38px] px-3 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                      style={{ border:'1px solid var(--border)', background:'var(--surface2)', color:'var(--text-dim)', fontFamily:'inherit' }}>
                       <Edit3 size={11} />
                       Rename
                     </button>
@@ -406,7 +410,8 @@ export default function LayerManagementPage() {
                 {isAdmin && (
                   <button onClick={() => deleteLayer(layer.id, layer.name)}
                     title="Delete layer"
-                    style={{ display:'flex', alignItems:'center', gap:'5px', padding:'5px 10px', border:'1px solid rgba(239,68,68,0.2)', borderRadius:'6px', background:'rgba(239,68,68,0.06)', color:'#f87171', fontSize:'11px', fontWeight:'600', cursor:'pointer', fontFamily:'inherit' }}>
+                    className="min-h-[38px] px-3 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                    style={{ border:'1px solid rgba(239,68,68,0.2)', background:'rgba(239,68,68,0.06)', color:'#ef4444', fontFamily:'inherit' }}>
                     <Trash2 size={11} />
                     Delete
                   </button>
@@ -418,14 +423,14 @@ export default function LayerManagementPage() {
       </div>
 
       {filtered.length === 0 && !loading && (
-        <div style={{ textAlign:'center', padding:'60px 32px', color:'#5a7d94', fontSize:'14px' }}>
+        <div style={{ textAlign:'center', padding:'60px 32px', color:'var(--text-muted)', fontSize:'14px' }}>
           {search ? `No layers matching “${search}”` : 'No GIS layers in the database yet.'}
         </div>
       )}
 
       {/* Read-only notice for non-managers */}
       {!canEdit && userRole && (
-        <div style={{ marginTop:'24px', padding:'12px 16px', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:'10px', fontSize:'12px', color:'#5a7d94', textAlign:'center' }}>
+        <div style={{ marginTop:'24px', padding:'12px 16px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'10px', fontSize:'12px', color:'var(--text-muted)', textAlign:'center' }}>
           You have read-only access to layer configuration. Contact a Park Manager or System Admin to make changes.
         </div>
       )}

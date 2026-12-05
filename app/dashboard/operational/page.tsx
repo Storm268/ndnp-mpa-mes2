@@ -51,15 +51,15 @@ export default async function OperationalDashboard() {
   ])
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: '1200px' }}>
+    <div className="app-page tabular-nums">
       {/* Header */}
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>Operational Overview</h1>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>FR-DASH-01 · Real-time park operations summary</p>
+      <div className="mb-6 md:mb-7">
+        <h1 className="text-xl sm:text-[1.4rem] font-extrabold text-[var(--text)] tracking-[-0.02em] mb-1">Operational Overview</h1>
+        <p className="text-xs sm:text-[0.8rem] text-[var(--text-muted)]">FR-DASH-01 · Real-time park operations summary</p>
       </div>
 
       {/* Key Metrics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatCard value={activePatrols ?? 0} label="Active Patrols" color="var(--sky)" sub="Field units deployed" />
         <StatCard value={openMaintenance ?? 0} label="Open Maintenance" color="var(--amber)" sub="Items requiring action" />
         <StatCard value={visitorCount ?? 0} label="Visitors Today" color="var(--purple)" sub="Survey responses (24h)" />
@@ -69,9 +69,9 @@ export default async function OperationalDashboard() {
 
       {/* Water Quality Status */}
       <SectionHeader title="Water Quality Stations" live />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {(wqRecent ?? []).length === 0 ? (
-          <div className="card" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No water quality data recorded yet. Submit FR-FORM-05 from the field.</div>
+          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">No water quality data recorded yet. Submit FR-FORM-05 from the field.</div>
         ) : wqRecent?.map((r: Record<string, unknown>, i: number) => {
           const ms = r.monitoring_stations as Record<string, string> | null
           const status = typeof r.compliance_status === 'string' ? WQ_STATUS[r.compliance_status] ?? { label: r.compliance_status, color: 'var(--text-muted)' } : { label: 'Unset', color: 'var(--text-muted)' }
@@ -104,7 +104,30 @@ export default async function OperationalDashboard() {
 
       {/* Monitoring Stations */}
       <SectionHeader title="Monitoring Network" />
-      <div className="card" style={{ overflow: 'hidden' }}>
+
+      {/* Mobile stacked cards */}
+      <div className="md:hidden flex flex-col gap-2.5">
+        {(stations ?? []).map((s: Record<string, unknown>) => (
+          <div key={String(s.id)} className="card p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span style={{ fontWeight: 700, color: 'var(--sky)', fontSize: '0.78rem' }}>{String(s.station_code)}</span>
+                <span style={{ fontSize: '0.62rem', fontWeight: 600, color: 'var(--teal)', background: 'rgba(13,148,136,0.1)', border: '1px solid rgba(13,148,136,0.2)', borderRadius: '3px', padding: '1px 6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  {String(s.station_type).replace('_', ' ')}
+                </span>
+              </div>
+              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text)' }}>{String(s.name)}</div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--green)', display: 'inline-block' }} />
+              <span style={{ fontSize: '0.72rem', color: 'var(--green)', fontWeight: 600 }}>Active</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block card" style={{ overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>

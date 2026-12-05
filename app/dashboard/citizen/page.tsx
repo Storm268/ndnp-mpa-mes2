@@ -336,30 +336,17 @@ export default function CitizenPortalPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-jakarta)' }}>
-      {/* Header */}
+    <div style={{ minHeight: '100%', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-jakarta)' }}>
+      {/* Portal Sub-Header */}
       <header
-        style={{
-          borderBottom: '1px solid var(--border)',
-          padding: '0 28px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          height: '64px',
-          background: 'var(--header-bg)',
-          backdropFilter: 'blur(12px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          gap: '12px',
-        }}
+        className="border-b border-[var(--border)] px-4 py-3 md:px-7 md:py-0 md:min-h-[60px] flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)]"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Link href="/dashboard/citizen" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+        <div className="flex items-center gap-2 min-w-0">
+          <Link href="/dashboard/citizen" className="flex items-center gap-2 no-underline shrink-0">
             <div
               style={{
-                width: '32px',
-                height: '32px',
+                width: '30px',
+                height: '30px',
                 borderRadius: '8px',
                 background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
                 display: 'flex',
@@ -367,32 +354,25 @@ export default function CitizenPortalPage() {
                 justifyContent: 'center',
               }}
             >
-              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945" />
               </svg>
             </div>
-            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>NDNP Marine Park</span>
+            <span className="hidden sm:inline text-[13px] text-[var(--text-muted)]">NDNP Marine Park</span>
           </Link>
-          <span style={{ color: 'var(--border2)' }}>/</span>
-          <span style={{ fontSize: '13px', color: 'var(--text)', fontWeight: '600' }}>Citizen Portal</span>
+          <span className="hidden sm:inline text-[var(--border2)]">/</span>
+          <span className="text-[13px] font-semibold text-[var(--text)] truncate">Citizen Portal</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setActiveTab('map')}
+            className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer flex-1 sm:flex-initial justify-center"
             style={{
-              fontSize: '12px',
-              fontWeight: 600,
               color: activeTab === 'map' ? 'var(--teal)' : 'var(--text-dim)',
-              padding: '6px 12px',
-              borderRadius: '6px',
               border: activeTab === 'map' ? '1px solid rgba(0, 188, 212, 0.35)' : '1px solid var(--border)',
               background: activeTab === 'map' ? 'rgba(0, 188, 212, 0.1)' : 'var(--surface2)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
               fontFamily: 'inherit',
             }}
           >
@@ -404,18 +384,11 @@ export default function CitizenPortalPage() {
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
+              className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer flex-1 sm:flex-initial justify-center"
               style={{
-                fontSize: '12px',
-                fontWeight: 600,
                 color: activeTab === 'reports' ? 'var(--teal)' : 'var(--text-dim)',
-                padding: '6px 12px',
-                borderRadius: '6px',
                 border: activeTab === 'reports' ? '1px solid rgba(0, 188, 212, 0.35)' : '1px solid var(--border)',
                 background: activeTab === 'reports' ? 'rgba(0, 188, 212, 0.1)' : 'var(--surface2)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
             >
@@ -424,77 +397,57 @@ export default function CitizenPortalPage() {
             </button>
           )}
 
-          <ThemeToggle />
+          <div className="hidden md:flex items-center gap-2">
+            <ThemeToggle />
+          </div>
 
           {user ? (
-            <>
+            <div className="flex items-center gap-2 flex-wrap">
               {user.role && user.role !== 'citizen' && (
                 <Link
                   href={ROLE_HOME[user.role] || '/dashboard/operational'}
+                  className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-[7px] text-xs font-bold no-underline inline-flex items-center"
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: '7px',
                     border: '1px solid rgba(0, 188, 212, 0.35)',
                     background: 'rgba(0, 188, 212, 0.1)',
                     color: 'var(--teal)',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    textDecoration: 'none',
                   }}
                 >
                   Back to Operations
                 </Link>
               )}
-              <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>{user.email}</span>
+              <span className="hidden lg:inline text-[13px] text-[var(--text-dim)]">{user.email}</span>
               <button
                 onClick={handleLogout}
                 title="Sign out of account"
+                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer"
                 style={{
-                  padding: '7px 14px',
                   border: '1px solid var(--border)',
-                  borderRadius: '7px',
                   background: 'var(--surface2)',
                   color: 'var(--text-dim)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
                   fontFamily: 'inherit',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
                 }}
               >
                 <LogOut size={14} />
                 <span>Sign Out</span>
               </button>
-            </>
+            </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <Link
                 href="/login"
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
-                  color: '#fff',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
+                className="min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-[7px] text-xs font-bold text-white no-underline inline-flex items-center justify-center flex-1 sm:flex-initial"
+                style={{ background: 'linear-gradient(135deg, #00bcd4, #0077a8)' }}
               >
                 Citizen &amp; Staff Sign In
               </Link>
               <Link
                 href="/register"
+                className="min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-[7px] text-xs font-semibold no-underline inline-flex items-center justify-center"
                 style={{
-                  padding: '6px 14px',
-                  borderRadius: '7px',
                   background: 'var(--surface2)',
                   border: '1px solid var(--border)',
                   color: 'var(--text)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  textDecoration: 'none',
                 }}
               >
                 Register
@@ -504,20 +457,11 @@ export default function CitizenPortalPage() {
         </div>
       </header>
 
-      <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '28px 24px' }}>
+      <main className="mx-auto max-w-[1280px] px-4 py-5 md:px-6 md:py-7">
         {/* Welcome Banner */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            flexWrap: 'wrap',
-            gap: '16px',
-            marginBottom: '24px',
-          }}
-        >
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
           <div>
-            <h1 style={{ fontSize: '26px', fontWeight: '800', color: 'var(--text)', letterSpacing: '-0.3px', marginBottom: '4px' }}>
+            <h1 className="text-[22px] sm:text-[26px] font-extrabold text-[var(--text)] tracking-[-0.3px] mb-1">
               {user ? `Welcome back, ${user.full_name.split(' ')[0]}` : 'NDNP Citizen Portal'}
             </h1>
             <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
@@ -525,22 +469,15 @@ export default function CitizenPortalPage() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center w-full md:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
+              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer w-full sm:w-auto"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 16px',
                 background: 'var(--surface)',
                 border: '1px solid var(--border)',
-                borderRadius: '8px',
                 color: 'var(--text)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
             >
@@ -550,17 +487,9 @@ export default function CitizenPortalPage() {
 
             <Link
               href="/report"
+              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-bold text-white no-underline w-full sm:w-auto"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 18px',
                 background: 'linear-gradient(135deg, #ef4444, #dc2626)',
-                borderRadius: '8px',
-                color: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 700,
-                textDecoration: 'none',
                 boxShadow: '0 2px 10px rgba(239, 68, 68, 0.3)',
               }}
             >
@@ -571,7 +500,7 @@ export default function CitizenPortalPage() {
         </div>
 
         {/* Quick Stats Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '24px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6 tabular-nums">
           <div style={{ padding: '16px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: 'var(--card-shadow)' }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(0,188,212,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <MapIcon size={18} color="#00bcd4" />
@@ -690,22 +619,15 @@ export default function CitizenPortalPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
+        <div className="flex items-center gap-2 mb-4 border-b border-[var(--border)] pb-2.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('map')}
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
             style={{
-              padding: '8px 16px',
-              borderRadius: '8px',
               border: 'none',
               background: activeTab === 'map' ? 'rgba(0,188,212,0.15)' : 'transparent',
               color: activeTab === 'map' ? 'var(--teal)' : 'var(--text-muted)',
-              fontWeight: 700,
-              fontSize: '13px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
               fontFamily: 'inherit',
             }}
           >
@@ -717,18 +639,11 @@ export default function CitizenPortalPage() {
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
               style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
                 border: 'none',
                 background: activeTab === 'reports' ? 'rgba(0,188,212,0.15)' : 'transparent',
                 color: activeTab === 'reports' ? 'var(--teal)' : 'var(--text-muted)',
-                fontWeight: 700,
-                fontSize: '13px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
                 fontFamily: 'inherit',
               }}
             >
@@ -740,21 +655,14 @@ export default function CitizenPortalPage() {
 
         {/* Tab 1: Park GIS Map */}
         {activeTab === 'map' && (
-          <div style={{ marginBottom: '32px' }}>
+          <div className="mb-8">
             <div
-              style={{
-                height: '620px',
-                width: '100%',
-                borderRadius: '16px',
-                overflow: 'hidden',
-                border: '1px solid var(--border)',
-                boxShadow: 'var(--card-shadow)',
-                position: 'relative',
-              }}
+              className="h-[430px] sm:h-[540px] md:h-[620px] w-full rounded-2xl overflow-hidden border border-[var(--border)] relative"
+              style={{ boxShadow: 'var(--card-shadow)' }}
             >
               <MapLoader isCitizenView={true} initialSidebarOpen={true} />
             </div>
-            <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--text-muted)', padding: '0 4px' }}>
+            <div className="mt-2.5 flex justify-between items-center text-xs text-[var(--text-muted)] px-1">
               <span>Interactive GIS layers: Shapefile boundaries, UNESCO heritage monuments, water quality stations &amp; wildlife clusters.</span>
             </div>
           </div>
@@ -762,63 +670,40 @@ export default function CitizenPortalPage() {
 
         {/* Tab 2: My Reports & Live Status */}
         {activeTab === 'reports' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="flex flex-col gap-5">
             {/* Reference ID Lookup Card */}
             <div
-              style={{
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: '14px',
-                padding: '18px 20px',
-                boxShadow: 'var(--card-shadow)',
-              }}
+              className="p-4 sm:p-5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)]"
+              style={{ boxShadow: 'var(--card-shadow)' }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
                 <div>
-                  <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text)', margin: 0 }}>
+                  <h2 className="text-[15px] font-bold text-[var(--text)] m-0">
                     Track Report Status by Reference ID
                   </h2>
-                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 mb-0">
                     Submitted an anonymous report or using a different device? Enter your Reference ID (e.g. INC-...) to check its live status.
                   </p>
                 </div>
               </div>
 
-              <form onSubmit={handleLookupByRef} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: '220px', position: 'relative' }}>
+              <form onSubmit={handleLookupByRef} className="flex flex-col sm:flex-row gap-2.5">
+                <div className="flex-1 min-w-0 relative">
                   <input
                     type="text"
                     value={lookupRef}
                     onChange={(e) => setLookupRef(e.target.value)}
                     placeholder="Enter Reference ID (e.g. INC-MVH03GSM)"
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border)',
-                      background: 'var(--surface2)',
-                      color: 'var(--text)',
-                      fontSize: '13px',
-                      fontFamily: 'monospace',
-                      outline: 'none',
-                    }}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text)] font-mono outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={lookupLoading}
+                  className="min-h-[44px] px-4 py-2.5 rounded-lg border-none text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
                   style={{
-                    padding: '10px 18px',
-                    borderRadius: '8px',
-                    border: 'none',
                     background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    fontWeight: 700,
                     cursor: lookupLoading ? 'wait' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
                     fontFamily: 'inherit',
                   }}
                 >
@@ -930,12 +815,8 @@ export default function CitizenPortalPage() {
                           key={tab.id}
                           type="button"
                           onClick={() => setStatusFilter(tab.id)}
+                          className="min-h-[38px] sm:min-h-[30px] px-3 py-1 rounded-md text-xs sm:text-[11px] font-bold cursor-pointer"
                           style={{
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
                             fontFamily: 'inherit',
                             border: active ? `1px solid ${tab.color}` : '1px solid var(--border)',
                             background: active ? 'var(--surface2)' : 'transparent',
@@ -949,30 +830,24 @@ export default function CitizenPortalPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div className="flex items-center gap-3 flex-wrap">
                   <button
                     type="button"
                     disabled={refreshing}
                     onClick={() => fetchCitizenReports(true)}
+                    className="min-h-[40px] sm:min-h-[32px] px-3 py-1.5 rounded-[7px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     style={{
-                      padding: '6px 11px',
-                      borderRadius: '7px',
                       border: '1px solid var(--border)',
                       background: 'var(--surface)',
                       color: 'var(--text-dim)',
-                      fontSize: '12px',
-                      fontWeight: 600,
                       cursor: refreshing ? 'wait' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
                       fontFamily: 'inherit',
                     }}
                   >
                     <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
                     <span>Refresh Status</span>
                   </button>
-                  <Link href="/report" style={{ fontSize: '12px', fontWeight: 600, color: '#ef4444', textDecoration: 'none' }}>
+                  <Link href="/report" className="text-xs font-semibold text-[#ef4444] no-underline py-1.5">
                     + Submit Another Report
                   </Link>
                 </div>
@@ -1030,18 +905,12 @@ export default function CitizenPortalPage() {
                             setSelectedReport(r)
                           }
                         }}
+                        className="flex flex-col sm:grid sm:grid-cols-[1fr_auto] gap-3 items-start rounded-xl p-4 sm:px-5 sm:py-4 cursor-pointer"
                         style={{
                           background: 'var(--surface)',
                           border: '1px solid var(--border)',
                           borderLeft: `3px solid ${sm.color}`,
-                          borderRadius: '12px',
-                          padding: '16px 20px',
-                          display: 'grid',
-                          gridTemplateColumns: '1fr auto',
-                          gap: '12px',
-                          alignItems: 'start',
                           boxShadow: 'var(--card-shadow)',
-                          cursor: 'pointer',
                         }}
                       >
                         <div>
@@ -1134,7 +1003,7 @@ export default function CitizenPortalPage() {
                           )}
                         </div>
 
-                        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
                           <span
                             style={{
                               padding: '4px 10px',
@@ -1177,42 +1046,19 @@ export default function CitizenPortalPage() {
       {selectedReport && (
         <div
           onClick={() => setSelectedReport(null)}
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-2.5 sm:p-5"
           style={{
-            position: 'fixed',
-            inset: 0,
             background: 'rgba(2, 6, 23, 0.72)',
             backdropFilter: 'blur(4px)',
-            zIndex: 60,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '580px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
-            }}
+            className="w-full max-w-[580px] max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+            style={{ boxShadow: '0 24px 64px rgba(0,0,0,0.45)' }}
           >
             {/* Modal Header */}
-            <div
-              style={{
-                padding: '18px 22px',
-                borderBottom: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: '12px',
-              }}
-            >
+            <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[var(--border)] flex items-start justify-between gap-3 shrink-0">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
                   <h3 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
@@ -1243,22 +1089,14 @@ export default function CitizenPortalPage() {
                 type="button"
                 onClick={() => setSelectedReport(null)}
                 aria-label="Close report status modal"
-                style={{
-                  padding: '6px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface2)',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                }}
+                className="min-w-[40px] min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text-muted)] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="px-4 py-4 sm:px-5 sm:py-5 flex flex-col gap-4 overflow-y-auto flex-1">
               {/* Status Banner & Progress Stepper */}
               {(() => {
                 const sm = getStatusMeta(selectedReport.status)
@@ -1294,7 +1132,7 @@ export default function CitizenPortalPage() {
                     </p>
 
                     {/* 3-step progress bar */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {[
                         { label: '1. Submitted', done: true },
                         { label: '2. Ranger Review', done: isDone, active: !isDone },
@@ -1376,31 +1214,12 @@ export default function CitizenPortalPage() {
               </div>
             </div>
 
-            <div
-              style={{
-                padding: '14px 22px',
-                borderTop: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'flex-end',
-                background: 'var(--surface2)',
-                borderBottomLeftRadius: '16px',
-                borderBottomRightRadius: '16px',
-              }}
-            >
+            <div className="px-4 py-3.5 sm:px-5 border-t border-[var(--border)] flex justify-end bg-[var(--surface2)] shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                }}
+                className="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto px-5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[13px] font-semibold cursor-pointer"
+                style={{ fontFamily: 'inherit' }}
               >
                 Close
               </button>

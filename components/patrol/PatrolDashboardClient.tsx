@@ -411,13 +411,13 @@ export default function PatrolDashboardClient({
   }
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: '1200px' }}>
-      <div style={{ marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+    <div className="app-page tabular-nums">
+      <div className="mb-6 md:mb-7 flex justify-between items-start gap-4 flex-wrap">
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>
+          <h1 className="text-xl sm:text-[1.4rem] font-extrabold text-[var(--text)] tracking-[-0.02em] mb-1">
             Patrol Operations &amp; Incidents
           </h1>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          <p className="text-xs sm:text-[0.8rem] text-[var(--text-muted)]">
             FR-DASH-03 · Active patrol map, vessel observations, citizen incident review
           </p>
         </div>
@@ -444,7 +444,7 @@ export default function PatrolDashboardClient({
       </div>
 
       {/* Key metrics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '28px' }}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-7">
         {[
           { val: activePatrols.length, label: 'Active Patrols', color: '#4fb3e8', sub: 'Field units now' },
           { val: totalViolationsToday, label: 'Violations (Recent)', color: '#ef4444', sub: 'Completed patrols' },
@@ -452,8 +452,8 @@ export default function PatrolDashboardClient({
           { val: highSeverityCount, label: 'High-Severity CS', color: highSeverityCount > 0 ? '#ef4444' : '#22c55e', sub: 'Active Sev 4-5 incidents' },
           { val: pendingCount, label: 'CS Incidents', color: pendingCount > 0 ? '#f59e0b' : '#8b5cf6', sub: 'Pending review' },
         ].map((m) => (
-          <div key={m.label} className="card" style={{ padding: '18px 20px' }}>
-            <div style={{ fontSize: '2rem', fontWeight: 800, color: m.color, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: '5px' }}>
+          <div key={m.label} className="card p-4 sm:px-5 sm:py-4">
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: m.color, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: '5px' }}>
               {m.val}
             </div>
             <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text)', marginBottom: '2px' }}>{m.label}</div>
@@ -493,9 +493,9 @@ export default function PatrolDashboardClient({
           </span>
         )}
       </h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px', marginBottom: '24px' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-6">
         {activePatrols.length === 0 ? (
-          <div className="card" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">
             No active patrols right now. Rangers submit FR-FORM-04 to start a patrol.
           </div>
         ) : (
@@ -533,7 +533,52 @@ export default function PatrolDashboardClient({
       <h2 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '12px' }}>
         Recent Completed Patrols
       </h2>
-      <div className="card" style={{ overflow: 'hidden', marginBottom: '28px' }}>
+
+      {/* Mobile stacked Patrol cards */}
+      <div className="md:hidden flex flex-col gap-2.5 mb-7">
+        {recentPatrols.length === 0 ? (
+          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">No completed patrols yet.</div>
+        ) : (
+          recentPatrols.map((p) => (
+            <div key={p.id} className="card p-3.5">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="min-w-0">
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text)' }}>{p.profiles?.full_name ?? 'Ranger'}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{p.sector || 'General sector'}</div>
+                </div>
+                <PatrolTypeBadge type={p.patrol_type} />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border)] text-xs">
+                <div>
+                  <span className="text-[10px] text-[var(--text-muted)] block uppercase">Duration</span>
+                  <span className="font-semibold text-[var(--text)]">
+                    {p.start_time && p.end_time ? <Duration start={p.start_time} end={p.end_time} /> : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[var(--text-muted)] block uppercase">Violations</span>
+                  <span style={{ color: typeof p.violations === 'number' && p.violations > 0 ? '#ef4444' : 'var(--text)', fontWeight: typeof p.violations === 'number' && p.violations > 0 ? 700 : 500 }}>
+                    {typeof p.violations === 'number' ? p.violations : 0}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[var(--text-muted)] block uppercase">Warnings</span>
+                  <span style={{ color: typeof p.warnings === 'number' && p.warnings > 0 ? '#f59e0b' : 'var(--text)', fontWeight: 500 }}>
+                    {typeof p.warnings === 'number' ? p.warnings : 0}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[var(--text-muted)] block uppercase">Fuel (L)</span>
+                  <span className="text-[var(--text-muted)]">{typeof p.fuel_used_l === 'number' ? p.fuel_used_l.toFixed(1) : '—'}</span>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Patrol table */}
+      <div className="hidden md:block card" style={{ overflow: 'hidden', marginBottom: '28px' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -642,6 +687,7 @@ export default function PatrolDashboardClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
+                className="min-h-[38px] sm:min-h-[30px]"
                 style={{
                   padding: '5px 11px',
                   borderRadius: '6px',
@@ -712,99 +758,89 @@ export default function PatrolDashboardClient({
                     openReport(r)
                   }
                 }}
-                className="card"
+                className="card p-3.5 sm:px-4 sm:py-3.5 flex flex-col md:flex-row md:items-center gap-3 md:gap-3.5 cursor-pointer"
                 style={{
-                  padding: '13px 16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
                   borderLeft: `3px solid ${col}`,
-                  cursor: 'pointer',
                   transition: 'transform 120ms ease, border-color 150ms ease',
                 }}
               >
-                <div style={{ textAlign: 'center', flexShrink: 0, minWidth: '40px' }}>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: col, lineHeight: 1 }}>{sev || '—'}</div>
-                  <div style={{ fontSize: '0.55rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Severity
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  <div style={{ textAlign: 'center', flexShrink: 0, minWidth: '40px' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: col, lineHeight: 1 }}>{sev || '—'}</div>
+                    <div style={{ fontSize: '0.55rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Severity
+                    </div>
                   </div>
-                </div>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '3px' }}>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text)' }}>
-                      {formatIncidentType(r.incident_type)}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.6rem',
-                        fontWeight: 700,
-                        letterSpacing: '0.05em',
-                        textTransform: 'uppercase',
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        background: sm.bg,
-                        border: `1px solid ${sm.border}`,
-                        color: sm.color,
-                      }}
-                    >
-                      {sm.label}
-                    </span>
-                    {r.is_offline_sync && (
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '3px' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text)' }}>
+                        {formatIncidentType(r.incident_type)}
+                      </span>
                       <span
                         style={{
-                          fontSize: '0.58rem',
-                          fontWeight: 600,
-                          color: 'var(--text-muted)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
+                          fontSize: '0.6rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.05em',
+                          textTransform: 'uppercase',
+                          padding: '2px 7px',
+                          borderRadius: '4px',
+                          background: sm.bg,
+                          border: `1px solid ${sm.border}`,
+                          color: sm.color,
                         }}
                       >
-                        <WifiOff size={10} /> Synced
+                        {sm.label}
                       </span>
-                    )}
-                  </div>
-
-                  {r.description && (
-                    <div
-                      style={{
-                        fontSize: '0.76rem',
-                        color: 'var(--text-dim)',
-                        marginBottom: '5px',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {r.description}
+                      {r.is_offline_sync && (
+                        <span
+                          style={{
+                            fontSize: '0.58rem',
+                            fontWeight: 600,
+                            color: 'var(--text-muted)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                          }}
+                        >
+                          <WifiOff size={10} /> Synced
+                        </span>
+                      )}
                     </div>
-                  )}
 
-                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <MapPin size={11} />
-                      {typeof r.gps_lat === 'number' ? r.gps_lat.toFixed(4) : '?'},{' '}
-                      {typeof r.gps_lng === 'number' ? r.gps_lng.toFixed(4) : '?'}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Clock size={11} /> {date}
-                    </span>
-                    {photoCount > 0 && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--teal)' }}>
-                        <Camera size={11} /> {photoCount} photo{photoCount > 1 ? 's' : ''}
-                      </span>
+                    {r.description && (
+                      <div
+                        className="text-xs text-[var(--text-dim)] mb-1.5 line-clamp-2 md:line-clamp-none md:truncate"
+                      >
+                        {r.description}
+                      </div>
                     )}
-                    {r.validator_notes && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#4fb3e8' }}>
-                        <FileText size={11} /> Notes added
+
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <MapPin size={11} />
+                        {typeof r.gps_lat === 'number' ? r.gps_lat.toFixed(4) : '?'},{' '}
+                        {typeof r.gps_lng === 'number' ? r.gps_lng.toFixed(4) : '?'}
                       </span>
-                    )}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Clock size={11} /> {date}
+                      </span>
+                      {photoCount > 0 && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--teal)' }}>
+                          <Camera size={11} /> {photoCount} photo{photoCount > 1 ? 's' : ''}
+                        </span>
+                      )}
+                      {r.validator_notes && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#4fb3e8' }}>
+                          <FileText size={11} /> Notes added
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 {/* Right-side Quick Actions + Open button */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                <div className="flex items-center gap-2 flex-wrap shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-[var(--border)] w-full md:w-auto">
                   {canReview && r.validation_status === 'pending' && (
                     <>
                       <button
@@ -812,13 +848,14 @@ export default function PatrolDashboardClient({
                         disabled={isBusy}
                         onClick={(e) => handleQuickDecision(e, r, 'approved')}
                         title="Accept report"
+                        className="min-h-[42px] md:min-h-[30px] flex-1 md:flex-initial justify-center"
                         style={{
                           padding: '6px 10px',
                           borderRadius: '6px',
                           border: '1px solid rgba(34,197,94,0.35)',
                           background: 'rgba(34,197,94,0.1)',
                           color: '#22c55e',
-                          fontSize: '0.7rem',
+                          fontSize: '0.72rem',
                           fontWeight: 700,
                           cursor: isBusy ? 'wait' : 'pointer',
                           display: 'inline-flex',
@@ -835,13 +872,14 @@ export default function PatrolDashboardClient({
                         disabled={isBusy}
                         onClick={(e) => handleQuickDecision(e, r, 'rejected')}
                         title="Reject report"
+                        className="min-h-[42px] md:min-h-[30px] flex-1 md:flex-initial justify-center"
                         style={{
                           padding: '6px 10px',
                           borderRadius: '6px',
                           border: '1px solid rgba(239,68,68,0.35)',
                           background: 'rgba(239,68,68,0.1)',
                           color: '#ef4444',
-                          fontSize: '0.7rem',
+                          fontSize: '0.72rem',
                           fontWeight: 700,
                           cursor: isBusy ? 'wait' : 'pointer',
                           display: 'inline-flex',
@@ -861,13 +899,14 @@ export default function PatrolDashboardClient({
                       e.stopPropagation()
                       openReport(r)
                     }}
+                    className="min-h-[42px] md:min-h-[30px] flex-1 md:flex-initial justify-center"
                     style={{
                       padding: '6px 11px',
                       borderRadius: '6px',
                       border: '1px solid var(--border)',
                       background: 'var(--surface2)',
                       color: 'var(--text)',
-                      fontSize: '0.7rem',
+                      fontSize: '0.72rem',
                       fontWeight: 600,
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -896,16 +935,10 @@ export default function PatrolDashboardClient({
             onClick={() => {
               if (!savingAction) setSelected(null)
             }}
+            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-2.5 sm:p-5"
             style={{
-              position: 'fixed',
-              inset: 0,
               background: 'rgba(2, 6, 23, 0.72)',
               backdropFilter: 'blur(4px)',
-              zIndex: 60,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '20px',
             }}
           >
             <motion.div
@@ -914,33 +947,12 @@ export default function PatrolDashboardClient({
               exit={{ opacity: 0, scale: 0.97, y: 8 }}
               transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              style={{
-                width: '100%',
-                maxWidth: '680px',
-                maxHeight: '90vh',
-                overflowY: 'auto',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: '14px',
-                boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
+              className="w-full max-w-[680px] max-h-[92dvh] flex flex-col overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)]"
+              style={{ boxShadow: '0 24px 64px rgba(0,0,0,0.45)' }}
             >
               {/* Modal Header */}
               <div
-                style={{
-                  padding: '18px 22px',
-                  borderBottom: '1px solid var(--border)',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  position: 'sticky',
-                  top: 0,
-                  background: 'var(--surface)',
-                  zIndex: 2,
-                }}
+                className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[var(--border)] flex items-start justify-between gap-3 shrink-0 bg-[var(--surface)]"
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
@@ -975,24 +987,14 @@ export default function PatrolDashboardClient({
                   disabled={Boolean(savingAction)}
                   onClick={() => setSelected(null)}
                   aria-label="Close modal"
-                  style={{
-                    padding: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface2)',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                  className="min-w-[40px] min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text-muted)] flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X size={16} />
                 </button>
               </div>
 
               {/* Modal Body */}
-              <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="px-4 py-4 sm:px-5 sm:py-5 flex flex-col gap-4 overflow-y-auto flex-1">
                 {modalError && (
                   <div
                     style={{
@@ -1010,14 +1012,14 @@ export default function PatrolDashboardClient({
                 )}
 
                 {/* Incident Type & Severity */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label style={labelStyle}>Incident Type</label>
                     <select
                       disabled={!canReview || Boolean(savingAction)}
                       value={editType}
                       onChange={(e) => setEditType(e.target.value)}
-                      style={inputStyle}
+                      style={{ ...inputStyle, minHeight: '42px' }}
                     >
                       {INCIDENT_TYPES.map((t) => (
                         <option key={t.value} value={t.value}>
@@ -1042,6 +1044,7 @@ export default function PatrolDashboardClient({
                             type="button"
                             disabled={!canReview || Boolean(savingAction)}
                             onClick={() => setEditSeverity(lvl)}
+                            className="min-h-[42px] sm:min-h-[38px]"
                             style={{
                               flex: 1,
                               padding: '8px 0',
@@ -1067,7 +1070,7 @@ export default function PatrolDashboardClient({
                 <div>
                   <label style={labelStyle}>Report Description &amp; Citizen Details</label>
                   <textarea
-                    rows={5}
+                    rows={4}
                     disabled={!canReview || Boolean(savingAction)}
                     value={editDescription}
                     onChange={(e) => setEditDescription(e.target.value)}
@@ -1098,7 +1101,7 @@ export default function PatrolDashboardClient({
                       </a>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       type="number"
                       step="any"
@@ -1106,7 +1109,7 @@ export default function PatrolDashboardClient({
                       value={editLat}
                       onChange={(e) => setEditLat(e.target.value)}
                       placeholder="Latitude"
-                      style={inputStyle}
+                      style={{ ...inputStyle, minHeight: '42px' }}
                     />
                     <input
                       type="number"
@@ -1115,7 +1118,7 @@ export default function PatrolDashboardClient({
                       value={editLng}
                       onChange={(e) => setEditLng(e.target.value)}
                       placeholder="Longitude"
-                      style={inputStyle}
+                      style={{ ...inputStyle, minHeight: '42px' }}
                     />
                   </div>
                 </div>
@@ -1168,25 +1171,15 @@ export default function PatrolDashboardClient({
 
               {/* Modal Footer */}
               <div
-                style={{
-                  padding: '14px 22px',
-                  borderTop: '1px solid var(--border)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  flexWrap: 'wrap',
-                  background: 'var(--surface2)',
-                  borderBottomLeftRadius: '14px',
-                  borderBottomRightRadius: '14px',
-                }}
+                className="px-4 py-3.5 sm:px-5 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 bg-[var(--surface2)] shrink-0"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className="flex items-center gap-2">
                   {canReview && selected.validation_status !== 'pending' && (
                     <button
                       type="button"
                       disabled={Boolean(savingAction)}
                       onClick={() => handleModalAction('pending')}
+                      className="min-h-[42px] sm:min-h-[36px] w-full sm:w-auto justify-center"
                       style={{
                         padding: '8px 12px',
                         borderRadius: '8px',
@@ -1209,11 +1202,12 @@ export default function PatrolDashboardClient({
                 </div>
 
                 {canReview ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
                     <button
                       type="button"
                       disabled={Boolean(savingAction)}
                       onClick={() => handleModalAction('save')}
+                      className="min-h-[44px] sm:min-h-[36px] justify-center"
                       style={{
                         padding: '8px 14px',
                         borderRadius: '8px',
@@ -1238,6 +1232,7 @@ export default function PatrolDashboardClient({
                       disabled={Boolean(savingAction)}
                       onClick={() => handleModalAction('escalate')}
                       title="Raise severity to High (4-5) and dispatch urgent alert to Park Managers"
+                      className="min-h-[44px] sm:min-h-[36px] justify-center"
                       style={{
                         padding: '8px 14px',
                         borderRadius: '8px',
@@ -1261,6 +1256,7 @@ export default function PatrolDashboardClient({
                       type="button"
                       disabled={Boolean(savingAction)}
                       onClick={() => handleModalAction('rejected')}
+                      className="min-h-[44px] sm:min-h-[36px] justify-center"
                       style={{
                         padding: '8px 14px',
                         borderRadius: '8px',
@@ -1284,6 +1280,7 @@ export default function PatrolDashboardClient({
                       type="button"
                       disabled={Boolean(savingAction)}
                       onClick={() => handleModalAction('approved')}
+                      className="min-h-[44px] sm:min-h-[36px] justify-center"
                       style={{
                         padding: '8px 16px',
                         borderRadius: '8px',
@@ -1307,6 +1304,7 @@ export default function PatrolDashboardClient({
                   <button
                     type="button"
                     onClick={() => setSelected(null)}
+                    className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto"
                     style={{
                       padding: '8px 14px',
                       borderRadius: '8px',

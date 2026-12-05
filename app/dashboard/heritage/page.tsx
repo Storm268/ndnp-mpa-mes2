@@ -50,14 +50,14 @@ export default async function HeritageDashboard() {
   const priorityColor: Record<string, string> = { critical: '#ef4444', high: '#f97316', medium: '#f59e0b', low: '#22c55e' }
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: '1200px' }}>
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>Heritage Condition</h1>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>FR-DASH-04 · Site-by-site condition ratings & priority maintenance queue</p>
+    <div className="app-page tabular-nums">
+      <div className="mb-6 md:mb-7">
+        <h1 className="text-xl sm:text-[1.4rem] font-extrabold text-[var(--text)] tracking-[-0.02em] mb-1">Heritage Condition</h1>
+        <p className="text-xs sm:text-[0.8rem] text-[var(--text-muted)]">FR-DASH-04 · Site-by-site condition ratings &amp; priority maintenance queue</p>
       </div>
 
       {/* Summary metrics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '28px' }}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-7">
         {[
           { val: criticalPoor, label: 'Critical / Poor',  color: criticalPoor > 0 ? '#ef4444' : '#22c55e', sub: 'Condition 1-2' },
           { val: fairCount,    label: 'Fair Condition',    color: '#f59e0b', sub: 'Condition 3' },
@@ -65,8 +65,8 @@ export default async function HeritageDashboard() {
           { val: (maintenance ?? []).filter((m: Record<string, unknown>) => m.priority === 'critical').length, label: 'Critical Maintenance', color: '#ef4444', sub: 'Urgent action needed' },
           { val: (maintenance ?? []).length, label: 'Open Work Items', color: '#f59e0b', sub: 'Total open queue' },
         ].map(m => (
-          <div key={m.label} className="card" style={{ padding: '18px 20px' }}>
-            <div style={{ fontSize: '2rem', fontWeight: 800, color: m.color, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: '5px' }}>{m.val}</div>
+          <div key={m.label} className="card p-4 sm:px-5 sm:py-4">
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: m.color, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: '5px' }}>{m.val}</div>
             <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text)', marginBottom: '2px' }}>{m.label}</div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{m.sub}</div>
           </div>
@@ -75,9 +75,9 @@ export default async function HeritageDashboard() {
 
       {/* Heritage site condition grid */}
       <h2 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '12px' }}>Site Condition Grid</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px', marginBottom: '24px' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 mb-6">
         {(sites ?? []).length === 0 ? (
-          <div className="card" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No heritage sites configured yet.</div>
+          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">No heritage sites configured yet.</div>
         ) : (sites ?? []).map((s: Record<string, unknown>) => {
           const rating = typeof s.current_condition === 'number' ? s.current_condition : 0
           const cond = CONDITION_LABEL[rating] ?? { label: 'Unknown', color: 'var(--text-muted)', bg: 'var(--surface2)' }
@@ -99,7 +99,38 @@ export default async function HeritageDashboard() {
 
       {/* Priority Maintenance Queue */}
       <h2 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '12px' }}>Priority Maintenance Queue</h2>
-      <div className="card" style={{ overflow: 'hidden', marginBottom: '24px' }}>
+
+      {/* Mobile stacked Maintenance cards */}
+      <div className="md:hidden flex flex-col gap-2.5 mb-6">
+        {sortedMaint.length === 0 ? (
+          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">No open maintenance items.</div>
+        ) : sortedMaint.map((m: Record<string, unknown>) => {
+          const hs = m.heritage_sites as Record<string, string> | null
+          const col = priorityColor[String(m.priority)] ?? 'var(--text-muted)'
+          const due = typeof m.due_date === 'string' ? new Date(m.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+          const isOverdue = typeof m.due_date === 'string' && new Date(m.due_date) < new Date()
+          return (
+            <div key={String(m.id)} className="card p-3.5" style={{ borderLeft: `3px solid ${col}` }}>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', padding: '2px 7px', borderRadius: '3px', color: col, background: `${col}18` }}>{String(m.priority)}</span>
+                <span style={{ fontSize: '0.72rem', color: isOverdue ? '#ef4444' : 'var(--text-muted)', fontWeight: isOverdue ? 700 : 400 }}>
+                  {isOverdue ? '⚠ ' : ''}{due}
+                </span>
+              </div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 600, marginBottom: '4px' }}>{String(m.title)}</div>
+              {hs && (
+                <div className="text-xs text-[var(--text-muted)]">
+                  <span style={{ fontWeight: 700, color: 'var(--sky)', textTransform: 'uppercase', marginRight: '6px' }}>{hs.site_code}</span>
+                  <span>{hs.name}</span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Desktop Maintenance table */}
+      <div className="hidden md:block card" style={{ overflow: 'hidden', marginBottom: '24px' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -150,19 +181,21 @@ export default async function HeritageDashboard() {
           const cond = CONDITION_LABEL[typeof a.overall_condition === 'number' ? a.overall_condition : 0] ?? { label: 'Unknown', color: 'var(--text-muted)' }
           const date = typeof a.assessed_at === 'string' ? new Date(a.assessed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
           return (
-            <div key={String(a.id)} className="card" style={{ padding: '12px 16px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+            <div key={String(a.id)} className="card p-3 sm:px-4 sm:py-3 flex gap-3 sm:gap-3.5 items-start">
               <div style={{ textAlign: 'center', flexShrink: 0, minWidth: '40px' }}>
                 <div style={{ fontSize: '1.6rem', fontWeight: 800, color: cond.color, lineHeight: 1 }}>{typeof a.overall_condition === 'number' ? a.overall_condition : '?'}</div>
                 <div style={{ fontSize: '0.55rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Rating</div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)', marginBottom: '2px' }}>{hs?.name ?? 'Unknown Site'}</div>
+                <div className="flex items-start justify-between gap-2 mb-0.5">
+                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)' }}>{hs?.name ?? 'Unknown Site'}</div>
+                  <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.05em', padding: '2px 7px', borderRadius: '3px', color: cond.color, background: `${cond.color}18`, flexShrink: 0 }}>{cond.label}</span>
+                </div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '4px' }}>by {typeof a.assessor_name === 'string' ? a.assessor_name : 'Unknown'} · {date}</div>
                 {typeof a.narrative_notes === 'string' && a.narrative_notes && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.narrative_notes}</div>
+                  <div className="text-xs text-[var(--text-dim)] line-clamp-2 sm:line-clamp-none sm:truncate">{a.narrative_notes}</div>
                 )}
               </div>
-              <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.05em', padding: '2px 7px', borderRadius: '3px', color: cond.color, background: `${cond.color}18`, flexShrink: 0 }}>{cond.label}</span>
             </div>
           )
         })}

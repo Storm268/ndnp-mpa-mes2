@@ -163,19 +163,19 @@ export default function AlertsPage() {
 
   // ── Render ────────────────────────────────────────────────────
   return (
-    <div style={{ padding:'24px 32px', maxWidth:'900px' }}>
+    <div className="app-page tabular-nums" style={{ maxWidth:'940px' }}>
       {/* Header */}
-      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:'22px' }}>
-        <div>
-          <div style={{ display:'flex', alignItems:'center', gap:'10px', marginBottom:'4px' }}>
-            <h1 style={{ fontSize:'1.4rem', fontWeight:800, color:'var(--text)', letterSpacing:'-0.02em' }}>Alerts & Notifications</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 mb-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight" style={{ color:'var(--text)' }}>Alerts & Notifications</h1>
             {counts.new > 0 && (
               <span style={{ background:'#ef4444', color:'#fff', fontSize:'0.65rem', fontWeight:800, padding:'2px 8px', borderRadius:'10px', letterSpacing:'0.04em' }}>{counts.new} NEW</span>
             )}
           </div>
           <p style={{ fontSize:'0.8rem', color:'var(--text-muted)' }}>FR-ALERT-01 · High-severity incidents · Critical heritage conditions · Patrol reports</p>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'6px', fontSize:'0.65rem', fontWeight:700, color:'var(--teal)', textTransform:'uppercase', letterSpacing:'0.06em' }}>
+        <div style={{ display:'flex', alignItems:'center', gap:'6px', fontSize:'0.65rem', fontWeight:700, color:'var(--teal)', textTransform:'uppercase', letterSpacing:'0.06em', flexShrink:0 }}>
           <span style={{ width:'6px', height:'6px', borderRadius:'50%', background:'var(--teal)', display:'inline-block', animation:'livePulse 2s ease-in-out infinite' }} />
           Live
         </div>
@@ -184,19 +184,19 @@ export default function AlertsPage() {
       {/* Live alert banner */}
       {liveAlert && (
         <div style={{ background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.3)', borderRadius:'8px', padding:'10px 16px', marginBottom:'16px', display:'flex', alignItems:'center', gap:'10px', animation:'fadeIn 0.3s ease' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4m0 4h.01"/></svg>
-          <span style={{ fontSize:'0.8rem', fontWeight:600, color:'#fca5a5' }}>New alert: {liveAlert}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" style={{ flexShrink:0 }}><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4m0 4h.01"/></svg>
+          <span style={{ fontSize:'0.8rem', fontWeight:600, color:'#ef4444' }}>New alert: {liveAlert}</span>
         </div>
       )}
 
       {/* Filter tabs */}
-      <div style={{ display:'flex', gap:'4px', marginBottom:'18px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'8px', padding:'4px' }}>
+      <div className="grid grid-cols-2 sm:flex gap-1 mb-4 p-1 rounded-lg" style={{ background:'var(--surface)', border:'1px solid var(--border)' }}>
         {(['new','acknowledged','resolved','all'] as FilterTab[]).map(tab => (
           <button key={tab} onClick={() => setFilter(tab)}
-            style={{ flex:1, padding:'7px 6px', borderRadius:'5px', border:'none', cursor:'pointer', fontSize:'0.75rem', fontWeight: filter === tab ? 700 : 400,
+            className="sm:flex-1 min-h-[40px] px-2 py-1.5 rounded-[5px] border-0 cursor-pointer text-xs flex items-center justify-center gap-1.5 transition-all"
+            style={{ fontWeight: filter === tab ? 700 : 500,
               background: filter === tab ? 'var(--surface2)' : 'transparent',
-              color: filter === tab ? TAB_COLOR[tab] : 'var(--text-muted)', transition:'all 150ms',
-              display:'flex', alignItems:'center', justifyContent:'center', gap:'6px' }}>
+              color: filter === tab ? TAB_COLOR[tab] : 'var(--text-muted)' }}>
             {tab.charAt(0).toUpperCase() + tab.slice(1)}
             <span style={{ background: filter === tab ? `${TAB_COLOR[tab]}20` : 'transparent', border: filter === tab ? `1px solid ${TAB_COLOR[tab]}40` : 'none', borderRadius:'4px', padding:'0 5px', fontSize:'0.65rem', fontWeight:700, color: filter === tab ? TAB_COLOR[tab] : 'var(--text-muted)' }}>
               {counts[tab]}
@@ -216,7 +216,7 @@ export default function AlertsPage() {
         <div style={{ textAlign:'center', padding:'48px 24px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--text-muted)' }}>
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ display:'block', margin:'0 auto 12px', opacity:0.4 }}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <div style={{ fontWeight:600, marginBottom:'4px', fontSize:'0.9rem' }}>No {filter === 'all' ? '' : filter} alerts</div>
-          <div style={{ fontSize:'0.78rem' }}>Run the migration SQL from the Canvas panel to add triggers and seed data</div>
+          <div style={{ fontSize:'0.78rem' }}>All operational queues are clear</div>
         </div>
       )}
 
@@ -235,14 +235,14 @@ export default function AlertsPage() {
 
           return (
             <div key={a.id}
+              className="rounded-[10px] p-3.5 sm:p-4 transition-all"
               style={{ background: isFlash ? (flash?.type === 'ack' ? 'rgba(245,158,11,0.05)' : 'rgba(34,197,94,0.05)') : cfg.bg,
                 border: `1px solid ${isFlash ? (flash?.type === 'ack' ? 'rgba(245,158,11,0.4)' : 'rgba(34,197,94,0.4)') : cfg.border}`,
-                borderRadius:'10px', padding:'16px 18px', transition:'all 300ms',
                 opacity: status === 'resolved' ? 0.65 : 1,
                 borderLeft: `4px solid ${cfg.color}`,
               }}
             >
-              <div style={{ display:'flex', gap:'12px', alignItems:'flex-start' }}>
+              <div className="flex gap-3 items-start">
                 {/* Icon */}
                 <div style={{ width:'34px', height:'34px', borderRadius:'8px', background:`${cfg.color}18`, border:`1px solid ${cfg.color}30`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginTop:'1px' }}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={cfg.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -251,8 +251,8 @@ export default function AlertsPage() {
                 </div>
 
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'10px', marginBottom:'4px' }}>
-                    <div style={{ flex:1 }}>
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-1">
+                    <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ display:'flex', alignItems:'center', gap:'7px', flexWrap:'wrap', marginBottom:'3px' }}>
                         <span style={{ fontSize:'0.65rem', fontWeight:700, letterSpacing:'0.06em', textTransform:'uppercase', padding:'1px 7px', borderRadius:'3px', background:`${cfg.color}15`, border:`1px solid ${cfg.color}30`, color:cfg.color }}>{cfg.label}</span>
                         {sev ? <span style={{ fontSize:'0.65rem', fontWeight:700, padding:'1px 6px', borderRadius:'3px', background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.3)', color:'#ef4444' }}>Severity {sev}/5</span> : null}
@@ -264,9 +264,10 @@ export default function AlertsPage() {
                       <div style={{ fontSize:'0.8rem', color:'var(--text-muted)', lineHeight:1.5 }}>{a.message}</div>
                     </div>
                     {/* Timestamp */}
-                    <div style={{ fontSize:'0.68rem', color:'var(--text-muted)', flexShrink:0, textAlign:'right' }}>
+                    <div className="text-[11px] sm:text-right shrink-0" style={{ color:'var(--text-muted)' }}>
                       {new Date(a.created_at).toLocaleDateString('en-GB', { day:'numeric', month:'short' })}
-                      <br/>
+                      <span className="sm:hidden"> · </span>
+                      <br className="hidden sm:inline"/>
                       {new Date(a.created_at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}
                     </div>
                   </div>
@@ -291,16 +292,18 @@ export default function AlertsPage() {
                   </div>
 
                   {/* Action buttons */}
-                  <div style={{ display:'flex', gap:'8px', flexWrap:'wrap' }}>
+                  <div className="flex flex-wrap gap-2">
                     {status === 'new' && (
                       <>
                         <button onClick={() => acknowledge(a.id)} disabled={isActing}
-                          style={{ padding:'6px 14px', background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.35)', borderRadius:'6px', cursor:isActing ? 'not-allowed' : 'pointer', fontSize:'0.75rem', fontWeight:600, color:'#f59e0b', transition:'all 150ms', display:'flex', alignItems:'center', gap:'5px' }}>
+                          className="flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                          style={{ background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.35)', cursor:isActing ? 'not-allowed' : 'pointer', color:'#f59e0b' }}>
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                           {isActing ? 'Working…' : 'Acknowledge'}
                         </button>
                         <button onClick={() => resolve(a.id)} disabled={isActing}
-                          style={{ padding:'6px 14px', background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.3)', borderRadius:'6px', cursor:isActing ? 'not-allowed' : 'pointer', fontSize:'0.75rem', fontWeight:600, color:'#22c55e', transition:'all 150ms', display:'flex', alignItems:'center', gap:'5px' }}>
+                          className="flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                          style={{ background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.3)', cursor:isActing ? 'not-allowed' : 'pointer', color:'#22c55e' }}>
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                           {isActing ? 'Working…' : 'Mark Resolved'}
                         </button>
@@ -309,18 +312,21 @@ export default function AlertsPage() {
                     {status === 'acknowledged' && (
                       <>
                         <button onClick={() => resolve(a.id)} disabled={isActing}
-                          style={{ padding:'6px 14px', background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.3)', borderRadius:'6px', cursor:isActing ? 'not-allowed' : 'pointer', fontSize:'0.75rem', fontWeight:600, color:'#22c55e', transition:'all 150ms' }}>
+                          className="flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-all"
+                          style={{ background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.3)', cursor:isActing ? 'not-allowed' : 'pointer', color:'#22c55e' }}>
                           {isActing ? 'Working…' : 'Mark Resolved'}
                         </button>
                         <button onClick={() => reopen(a.id)} disabled={isActing}
-                          style={{ padding:'6px 12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'6px', cursor:isActing ? 'not-allowed' : 'pointer', fontSize:'0.72rem', color:'var(--text-muted)' }}>
+                          className="min-h-[40px] px-3 rounded-md text-xs inline-flex items-center justify-center"
+                          style={{ background:'transparent', border:'1px solid var(--border)', cursor:isActing ? 'not-allowed' : 'pointer', color:'var(--text-muted)' }}>
                           Reopen
                         </button>
                       </>
                     )}
                     {status === 'resolved' && (
                       <button onClick={() => reopen(a.id)} disabled={isActing}
-                        style={{ padding:'5px 12px', background:'transparent', border:'1px solid var(--border)', borderRadius:'6px', cursor:isActing ? 'not-allowed' : 'pointer', fontSize:'0.72rem', color:'var(--text-muted)' }}>
+                        className="min-h-[40px] px-3 rounded-md text-xs inline-flex items-center justify-center"
+                        style={{ background:'transparent', border:'1px solid var(--border)', cursor:isActing ? 'not-allowed' : 'pointer', color:'var(--text-muted)' }}>
                         Reopen
                       </button>
                     )}

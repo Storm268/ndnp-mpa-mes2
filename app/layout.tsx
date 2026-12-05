@@ -10,6 +10,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: 'NDNP MPA-MES',
   description: 'Marine Protected Area Management & Ecological System — National Designated Natural Park',
   robots: { index: false, follow: false },

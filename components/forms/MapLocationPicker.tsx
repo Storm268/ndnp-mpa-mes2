@@ -70,24 +70,24 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
   }
 
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:9999, display:'flex', flexDirection:'column', background:'#020b14' }}>
+    <div style={{ position:'fixed', inset:0, height:'100dvh', zIndex:9999, display:'flex', flexDirection:'column', background:'#020b14' }}>
       {/* Header */}
-      <div style={{ display:'flex', alignItems:'center', gap:'12px', padding:'12px 16px', background:'rgba(2,11,20,0.95)', borderBottom:'1px solid rgba(255,255,255,0.08)', flexShrink:0 }}>
-        <button onClick={onClose} style={{ background:'none', border:'none', color:'#7aa3be', cursor:'pointer', padding:'4px', display:'flex' }}>
+      <div style={{ display:'flex', alignItems:'center', gap:'10px', padding:'10px 14px', background:'rgba(2,11,20,0.95)', borderBottom:'1px solid rgba(255,255,255,0.08)', flexShrink:0 }}>
+        <button onClick={onClose} aria-label="Close map picker" className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg" style={{ background:'none', border:'none', color:'#7aa3be', cursor:'pointer', padding:'4px' }}>
           <ArrowLeft size={20} />
         </button>
-        <div style={{ flex:1 }}>
+        <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:'15px', fontWeight:'700', color:'#fff' }}>Pick Location</div>
-          <div style={{ fontSize:'11px', color:'#5a7d94' }}>Tap the map to place a pin — drag to adjust</div>
+          <div className="truncate" style={{ fontSize:'11px', color:'#5a7d94' }}>Tap the map to place a pin — drag to adjust</div>
         </div>
         {gpsStatus === 'loading' && (
-          <div style={{ fontSize:'11px', color:'#00bcd4', display:'flex', alignItems:'center', gap:'5px' }}>
+          <div style={{ fontSize:'11px', color:'#00bcd4', display:'flex', alignItems:'center', gap:'5px', flexShrink:0 }}>
             <Loader2 size={14} className="animate-spin" />
             Locating…
           </div>
         )}
         {gpsStatus === 'ok' && (
-          <button onClick={handleUseGps} style={{ padding:'6px 12px', border:'1px solid rgba(0,188,212,0.4)', borderRadius:'7px', background:'rgba(0,188,212,0.1)', color:'#00bcd4', fontSize:'12px', fontWeight:'700', cursor:'pointer', display:'flex', alignItems:'center', gap:'5px' }}>
+          <button onClick={handleUseGps} className="min-h-[40px] px-3 rounded-lg shrink-0" style={{ border:'1px solid rgba(0,188,212,0.4)', background:'rgba(0,188,212,0.1)', color:'#00bcd4', fontSize:'12px', fontWeight:'700', cursor:'pointer', display:'flex', alignItems:'center', gap:'5px' }}>
             <MapPin size={13} />
             My GPS
           </button>
@@ -149,24 +149,26 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
       </div>
 
       {/* Footer */}
-      <div style={{ padding:'12px 16px', background:'rgba(2,11,20,0.95)', borderTop:'1px solid rgba(255,255,255,0.08)', flexShrink:0 }}>
+      <div className="pb-safe" style={{ padding:'12px 16px', background:'rgba(2,11,20,0.95)', borderTop:'1px solid rgba(255,255,255,0.08)', flexShrink:0 }}>
         {picked ? (
-          <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
             <div style={{ flex:1 }}>
               <div style={{ fontSize:'11px', color:'#5a7d94', marginBottom:'2px' }}>Selected Location</div>
-              <div style={{ fontFamily:'monospace', fontSize:'13px', color:'#00bcd4', fontWeight:'600' }}>
+              <div className="tabular-nums" style={{ fontFamily:'monospace', fontSize:'13px', color:'#00bcd4', fontWeight:'600' }}>
                 {picked.lat.toFixed(6)}°N, {Math.abs(picked.lng).toFixed(6)}°W
               </div>
             </div>
-            <button onClick={() => setPicked(null)} style={{ padding:'8px 14px', border:'1px solid rgba(255,255,255,0.1)', borderRadius:'8px', background:'transparent', color:'#7aa3be', fontSize:'13px', cursor:'pointer' }}>
-              Clear
-            </button>
-            <button onClick={handleConfirm} style={{ padding:'8px 20px', background:'linear-gradient(135deg,#00bcd4,#0077a8)', border:'none', borderRadius:'8px', color:'#fff', fontSize:'14px', fontWeight:'700', cursor:'pointer' }}>
-              Confirm
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setPicked(null)} className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-lg" style={{ border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'#7aa3be', fontSize:'13px', cursor:'pointer' }}>
+                Clear
+              </button>
+              <button onClick={handleConfirm} className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-lg" style={{ background:'linear-gradient(135deg,#00bcd4,#0077a8)', border:'none', color:'#fff', fontSize:'14px', fontWeight:'700', cursor:'pointer' }}>
+                Confirm
+              </button>
+            </div>
           </div>
         ) : (
-          <div style={{ textAlign:'center', fontSize:'13px', color:'#5a7d94' }}>
+          <div className="py-1.5" style={{ textAlign:'center', fontSize:'13px', color:'#5a7d94' }}>
             {gpsStatus === 'error' ? 'GPS unavailable — tap the map to pick a location' : 'Tap anywhere on the map to set the location'}
           </div>
         )}

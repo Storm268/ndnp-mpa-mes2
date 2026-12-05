@@ -186,40 +186,51 @@ export default function ReportPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', background:'var(--bg)', display:'flex', flexDirection:'column', alignItems:'center', padding:'40px 16px', fontFamily:'var(--font-jakarta)' }}>
-      <div style={{ width:'100%', maxWidth:'580px' }}>
-        <div style={{ textAlign:'center', marginBottom:'28px', position:'relative' }}>
-          <div style={{ position:'absolute', top:0, right:0 }}>
-            <ThemeToggle />
-          </div>
-          <Link href={signedInUser ? '/dashboard/citizen' : '/'} style={{ display:'inline-flex', alignItems:'center', gap:'8px', textDecoration:'none', marginBottom:'16px' }}>
-            <span style={{ fontSize:'13px', color:'var(--text-muted)' }}>{signedInUser ? '← Back to Citizen Portal' : '← Back to Home'}</span>
+    <div
+      className="min-h-screen flex flex-col items-center px-4 py-5 sm:py-10"
+      style={{ background: 'var(--bg)', fontFamily: 'var(--font-jakarta)' }}
+    >
+      <div className="w-full max-w-[580px]">
+        <div className="flex items-center justify-between mb-4">
+          <Link
+            href={signedInUser ? '/dashboard/citizen' : '/'}
+            className="inline-flex items-center gap-2 no-underline min-h-[44px]"
+          >
+            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+              {signedInUser ? '← Back to Citizen Portal' : '← Back to Home'}
+            </span>
           </Link>
-          <br />
+          <ThemeToggle />
+        </div>
+
+        <div className="text-center mb-6 sm:mb-7">
           {signedInUser && includeAccountInfo ? (
             <>
-              <div style={{ display:'inline-flex', alignItems:'center', gap:'6px', padding:'5px 12px', borderRadius:'20px', background:'rgba(0,188,212,0.1)', border:'1px solid rgba(0,188,212,0.3)', marginBottom:'14px' }}>
-                <span style={{ fontSize:'12px', color:'var(--teal)', fontWeight:'600' }}>SIGNED-IN REPORTING · TRACKABLE</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 12px', borderRadius: '20px', background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', marginBottom: '12px' }}>
+                <span style={{ fontSize: '12px', color: 'var(--teal)', fontWeight: '600' }}>SIGNED-IN REPORTING · TRACKABLE</span>
               </div>
-              <h1 style={{ fontSize:'24px', fontWeight:'800', color:'var(--text)', marginBottom:'6px' }}>Submit an Incident Report</h1>
-              <p style={{ fontSize:'13px', color:'var(--text-muted)' }}>
-                Submitting as <strong style={{ color:'var(--text)' }}>{signedInUser.full_name || signedInUser.email}</strong> — automatically linked to your account for live status tracking.
+              <h1 className="text-[22px] sm:text-2xl font-extrabold mb-1.5" style={{ color: 'var(--text)' }}>Submit an Incident Report</h1>
+              <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+                Submitting as <strong style={{ color: 'var(--text)' }}>{signedInUser.full_name || signedInUser.email}</strong> — automatically linked to your account for live status tracking.
               </p>
             </>
           ) : (
             <>
-              <div style={{ display:'inline-flex', alignItems:'center', gap:'6px', padding:'5px 12px', borderRadius:'20px', background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.25)', marginBottom:'14px' }}>
-                <span style={{ fontSize:'12px', color:'#f87171', fontWeight:'600' }}>ANONYMOUS REPORTING</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 12px', borderRadius: '20px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', marginBottom: '12px' }}>
+                <span style={{ fontSize: '12px', color: '#f87171', fontWeight: '600' }}>ANONYMOUS REPORTING</span>
               </div>
-              <h1 style={{ fontSize:'24px', fontWeight:'800', color:'var(--text)', marginBottom:'6px' }}>Submit an Incident Report</h1>
-              <p style={{ fontSize:'13px', color:'var(--text-muted)' }}>No account required — reviewed within 24 hours.</p>
+              <h1 className="text-[22px] sm:text-2xl font-extrabold mb-1.5" style={{ color: 'var(--text)' }}>Submit an Incident Report</h1>
+              <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>No account required — reviewed within 24 hours.</p>
             </>
           )}
         </div>
 
         {submitted ? (
-          <div style={{ background: savedOffline ? 'rgba(245,158,11,0.06)' : 'rgba(16,185,129,0.06)', border: `1px solid ${savedOffline ? 'rgba(245,158,11,0.25)' : 'rgba(16,185,129,0.25)'}`, borderRadius:'16px', padding:'40px', textAlign:'center', boxShadow:'var(--card-shadow)' }}>
-            <div style={{ width:'56px', height:'56px', borderRadius:'50%', background: savedOffline ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
+          <div
+            className="p-6 sm:p-10 rounded-2xl text-center"
+            style={{ background: savedOffline ? 'rgba(245,158,11,0.06)' : 'rgba(16,185,129,0.06)', border: `1px solid ${savedOffline ? 'rgba(245,158,11,0.25)' : 'rgba(16,185,129,0.25)'}`, boxShadow: 'var(--card-shadow)' }}
+          >
+            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: savedOffline ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
               {savedOffline ? (
                 <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="#fbbf24" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
@@ -230,39 +241,39 @@ export default function ReportPage() {
                 </svg>
               )}
             </div>
-            <h2 style={{ fontSize:'20px', fontWeight:'700', color: savedOffline ? '#fbbf24' : '#10b981', marginBottom:'8px' }}>
+            <h2 style={{ fontSize: '20px', fontWeight: '700', color: savedOffline ? '#fbbf24' : '#10b981', marginBottom: '8px' }}>
               {savedOffline ? 'Saved for Later' : 'Report Submitted'}
             </h2>
-            <p style={{ fontSize:'13px', color:'var(--text-muted)', marginBottom:'16px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
               {savedOffline
                 ? 'Your device is offline. The report is safely stored and will sync automatically when connectivity returns.'
                 : signedInUser && includeAccountInfo
                   ? 'Your report is linked to your account. You can track ranger review updates anytime.'
                   : 'Thank you for helping protect the marine park.'}
             </p>
-            <div style={{ background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'10px', padding:'12px', marginBottom:'20px' }}>
-              <div style={{ fontSize:'11px', color:'var(--text-muted)', marginBottom:'3px', textTransform:'uppercase', letterSpacing:'0.5px' }}>Reference ID</div>
-              <div style={{ fontSize:'20px', fontWeight:'800', color:'var(--teal)', fontFamily:'monospace' }}>{refId}</div>
+            <div style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '10px', padding: '12px', marginBottom: '20px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Reference ID</div>
+              <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--teal)', fontFamily: 'monospace' }}>{refId}</div>
             </div>
             {savedOffline && (
-              <div style={{ fontSize:'12px', color:'var(--text-muted)', marginBottom:'16px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>
                 📁 Keep this reference ID — it will appear in the system once synced.
               </div>
             )}
-            <div style={{ display:'flex', gap:'10px', justifyContent:'center', flexWrap:'wrap' }}>
-              <Link href="/dashboard/citizen?tab=reports" style={{ padding:'9px 18px', background:'linear-gradient(135deg, #00bcd4, #0077a8)', borderRadius:'8px', color:'#ffffff', fontSize:'13px', fontWeight:'700', textDecoration:'none' }}>
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+              <Link href="/dashboard/citizen?tab=reports" className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg text-[13px] font-bold no-underline text-white" style={{ background: 'linear-gradient(135deg, #00bcd4, #0077a8)' }}>
                 {signedInUser && includeAccountInfo ? 'Track in My Reports' : 'Check Report Status'}
               </Link>
-              <Link href={signedInUser ? '/dashboard/citizen' : '/'} style={{ padding:'9px 18px', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--text-dim)', fontSize:'13px', fontWeight:'600', textDecoration:'none' }}>
+              <Link href={signedInUser ? '/dashboard/citizen' : '/'} className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg text-[13px] font-semibold no-underline" style={{ border: '1px solid var(--border)', color: 'var(--text-dim)' }}>
                 {signedInUser ? 'Back to Portal' : 'Back to Home'}
               </Link>
               {authChecked && !signedInUser && (
-                <Link href="/register" style={{ padding:'9px 18px', background:'rgba(0,188,212,0.15)', border:'1px solid rgba(0,188,212,0.3)', borderRadius:'8px', color:'#00bcd4', fontSize:'13px', fontWeight:'600', textDecoration:'none' }}>Create Account to Track</Link>
+                <Link href="/register" className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg text-[13px] font-semibold no-underline" style={{ background: 'rgba(0,188,212,0.15)', border: '1px solid rgba(0,188,212,0.3)', color: '#00bcd4' }}>Create Account to Track</Link>
               )}
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'16px', padding:'24px', boxShadow:'var(--card-shadow)' }}>
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 rounded-2xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--card-shadow)' }}>
 
             {/* Offline notice */}
             {typeof window !== 'undefined' && !navigator.onLine && (
@@ -282,17 +293,22 @@ export default function ReportPage() {
             )}
 
             {/* Incident Type */}
-            <div style={{ marginBottom:'18px' }}>
-              <label style={{ display:'block', fontSize:'12px', fontWeight:'600', color:'var(--text-muted)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'8px' }}>Incident Type *</label>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'8px' }}>
+            <div style={{ marginBottom: '18px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>Incident Type *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {REPORT_TYPES.map(rt => (
-                  <button key={rt.value} type="button"
+                  <button
+                    key={rt.value}
+                    type="button"
                     onClick={() => update('report_type', rt.value)}
-                    style={{ padding:'10px 12px', borderRadius:'8px', fontSize:'13px', fontWeight:'600', cursor:'pointer', textAlign:'left', fontFamily:'inherit',
+                    className="min-h-[44px] px-3 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer text-left"
+                    style={{
+                      fontFamily: 'inherit',
                       border: form.report_type === rt.value ? `1px solid ${rt.color}` : '1px solid var(--border)',
                       background: form.report_type === rt.value ? `${rt.color}18` : 'var(--surface2)',
                       color: form.report_type === rt.value ? rt.color : 'var(--text-dim)',
-                    }}>
+                    }}
+                  >
                     {rt.label}
                   </button>
                 ))}
@@ -323,15 +339,16 @@ export default function ReportPage() {
             </div>
 
             {/* Severity */}
-            <div style={{ marginBottom:'18px' }}>
-              <label style={{ display:'block', fontSize:'12px', fontWeight:'600', color:'var(--text-muted)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'6px' }}>Severity *</label>
+            <div style={{ marginBottom: '18px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>Severity *</label>
               <input type="range" min="1" max="5" value={form.severity}
                 onChange={e => update('severity', Number(e.target.value))}
-                style={{ width:'100%', accentColor: SEV_COLOR[form.severity], cursor:'pointer', marginBottom:'6px' }} />
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                <span style={{ fontSize:'11px', color:'var(--text-muted)' }}>1 — Low</span>
-                <span style={{ fontSize:'13px', fontWeight:'700', color: SEV_COLOR[form.severity] }}>Level {form.severity}: {SEV_LABEL[form.severity]}</span>
-                <span style={{ fontSize:'11px', color:'var(--text-muted)' }}>5 — Critical</span>
+                className="h-8"
+                style={{ width: '100%', accentColor: SEV_COLOR[form.severity], cursor: 'pointer', marginBottom: '6px' }} />
+              <div className="flex flex-wrap justify-between items-center gap-1.5">
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>1 — Low</span>
+                <span className="text-xs sm:text-[13px] font-bold text-center" style={{ color: SEV_COLOR[form.severity] }}>Level {form.severity}: {SEV_LABEL[form.severity]}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>5 — Critical</span>
               </div>
             </div>
 
@@ -387,12 +404,12 @@ export default function ReportPage() {
                 )}
               </div>
             ) : authChecked ? (
-              <div style={{ marginBottom:'20px', padding:'14px', background:'var(--surface2)', borderRadius:'10px', border:'1px solid var(--border)' }}>
-                <div style={{ fontSize:'12px', fontWeight:'700', color:'var(--text)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'8px' }}>Contact Info <span style={{ fontWeight:400, textTransform:'none', letterSpacing:0, color:'var(--text-muted)' }}>(optional)</span></div>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px' }}>
+              <div style={{ marginBottom: '20px', padding: '14px', background: 'var(--surface2)', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>Contact Info <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0, color: 'var(--text-muted)' }}>(optional)</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input style={inputStyle} placeholder="Name" value={form.contact_name} onChange={e => update('contact_name', e.target.value)} />
                   <input style={inputStyle} placeholder="Phone" value={form.contact_phone} onChange={e => update('contact_phone', e.target.value)} />
-                  <div style={{ gridColumn:'1/-1' }}>
+                  <div className="sm:col-span-2">
                     <input type="email" style={inputStyle} placeholder="Email" value={form.contact_email} onChange={e => update('contact_email', e.target.value)} />
                   </div>
                 </div>
@@ -400,7 +417,8 @@ export default function ReportPage() {
             ) : null}
 
             <button type="submit" disabled={loading}
-              style={{ width:'100%', padding:'13px', background: loading ? 'rgba(239,68,68,0.4)' : 'linear-gradient(135deg,#ef4444,#dc2626)', border:'none', borderRadius:'10px', color:'#fff', fontSize:'15px', fontWeight:'700', cursor: loading ? 'not-allowed' : 'pointer', fontFamily:'inherit' }}>
+              className="w-full min-h-[48px] px-4 py-3 rounded-[10px] text-[15px] font-bold text-white border-none"
+              style={{ background: loading ? 'rgba(239,68,68,0.4)' : 'linear-gradient(135deg,#ef4444,#dc2626)', cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
               {loading ? 'Saving…' : (typeof window !== 'undefined' && !navigator.onLine ? 'Save for Later (Offline)' : 'Submit Report')}
             </button>
 

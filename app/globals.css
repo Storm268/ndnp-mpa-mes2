@@ -114,6 +114,8 @@ html {
   background-color: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  max-width: 100%;
   transition: background-color 200ms ease, color 200ms ease;
 }
 
@@ -123,6 +125,8 @@ body {
   min-height: 100vh;
   margin: 0;
   padding: 0;
+  overflow-x: clip;
+  max-width: 100%;
   transition: background-color 200ms ease, color 200ms ease;
 }
 
@@ -288,3 +292,51 @@ html.default select {
   border: none;
   outline: none;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   RESPONSIVE LAYOUT & MOBILE ERGONOMICS
+   ═══════════════════════════════════════════════════════════════ */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-page {
+  width: 100%;
+  max-width: 1200px;
+  padding: 16px 16px 24px;
+}
+
+@media (min-width: 768px) {
+  .app-page {
+    padding: 28px 32px;
+  }
+}
+
+/* Prevent iOS Safari zoom on input focus & ensure crisp touch ergonomics */
+@media (max-width: 767px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="tel"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

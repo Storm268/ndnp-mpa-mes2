@@ -525,10 +525,13 @@ export default function MapView(props: MapViewProps = {}) {
   const [clusteringEnabled, setClusteringEnabled] = useState(true)
   const toggle = (k: keyof typeof show) => setShow(p => ({...p, [k]: !p[k]}))
 
-  // UI state for citizen & responsive view
-  const [isSidebarOpen, setIsSidebarOpen] = useState(
-    initialSidebarOpen !== undefined ? initialSidebarOpen : !compactPreview
-  )
+  // UI state for citizen & responsive view (default closed on mobile < 768px)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setIsSidebarOpen(initialSidebarOpen !== undefined ? initialSidebarOpen : !compactPreview)
+    }
+  }, [initialSidebarOpen, compactPreview])
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null)
   const [locating, setLocating] = useState(false)
   const [offlineMapReady, setOfflineMapReady] = useState(false)
@@ -768,63 +771,64 @@ export default function MapView(props: MapViewProps = {}) {
   return (
     <div style={{ display:'flex', width:'100%', height: height || '100%', position:'relative', overflow: 'hidden' }}>
 
-      {/* ════════════ Left control panel ════════════ */}
+      {/* ════════════ Left control panel (overlay drawer on mobile, sidebar on md+) ════════════ */}
       {isSidebarOpen && (
-        <div style={{
-          width:'280px',
-          maxWidth:'85vw',
-          background:'var(--surface)',
-          borderRight:'1px solid var(--border)',
-          display:'flex',
-          flexDirection:'column',
-          overflowY:'auto',
-          flexShrink:0,
-          zIndex:1000,
-          boxShadow:'var(--card-shadow)',
-        }}>
+        <>
+          <div
+            onClick={() => setIsSidebarOpen(false)}
+            className="md:hidden fixed inset-0 z-[1004] bg-black/50 backdrop-blur-[2px]"
+          />
+          <div
+            className="fixed md:relative inset-y-0 left-0 z-[1005] md:z-[1000] w-[280px] max-w-[85vw] flex flex-col overflow-y-auto shrink-0"
+            style={{
+              background:'var(--surface)',
+              borderRight:'1px solid var(--border)',
+              boxShadow:'var(--card-shadow)',
+            }}
+          >
 
-          {/* Real-time alert */}
-          {newAlert && (
-            <div style={{ padding:'10px 14px', background:'rgba(239,68,68,0.1)', borderBottom:'1px solid rgba(239,68,68,0.25)', fontSize:'0.72rem', color:'#fca5a5', lineHeight:1.5 }}>
-              <div style={{ fontWeight:700, marginBottom:'2px', color:'#ef4444' }}>● Live Update</div>
-              {newAlert}
-            </div>
-          )}
+            {/* Real-time alert */}
+            {newAlert && (
+              <div style={{ padding:'10px 14px', background:'rgba(239,68,68,0.1)', borderBottom:'1px solid rgba(239,68,68,0.25)', fontSize:'0.72rem', color:'#fca5a5', lineHeight:1.5 }}>
+                <div style={{ fontWeight:700, marginBottom:'2px', color:'#ef4444' }}>● Live Update</div>
+                {newAlert}
+              </div>
+            )}
 
-          {/* Header with Title & Close button */}
-          <div style={{ padding: '12px 14px 10px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--header-bg)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '15px' }}>{isCitizenView ? '🛡️' : '🗺️'}</span>
-              <div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: isCitizenView ? 'var(--teal)' : 'var(--text)', letterSpacing: '-0.01em' }}>
-                  {isCitizenView ? 'Citizen GIS Explorer' : 'Park GIS Layers'}
-                </div>
-                <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                  Nelson&apos;s Dockyard National Park
+            {/* Header with Title & Close button */}
+            <div style={{ padding: '12px 14px 10px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--header-bg)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '15px' }}>{isCitizenView ? '🛡️' : '🗺️'}</span>
+                <div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: isCitizenView ? 'var(--teal)' : 'var(--text)', letterSpacing: '-0.01em' }}>
+                    {isCitizenView ? 'Citizen GIS Explorer' : 'Park GIS Layers'}
+                  </div>
+                  <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                    Nelson&apos;s Dockyard National Park
+                  </div>
                 </div>
               </div>
+              <button
+                onClick={() => setIsSidebarOpen(false)}
+                title="Collapse Layers Panel"
+                aria-label="Close Layers Panel"
+                className="w-9 h-9 md:w-7 md:h-7"
+                style={{
+                  background: 'var(--surface2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  lineHeight: 1,
+                }}
+              >
+                ✕
+              </button>
             </div>
-            <button
-              onClick={() => setIsSidebarOpen(false)}
-              title="Collapse Layers Panel"
-              style={{
-                background: 'var(--surface2)',
-                border: '1px solid var(--border)',
-                borderRadius: '6px',
-                width: '24px',
-                height: '24px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                fontSize: '12px',
-                lineHeight: 1,
-              }}
-            >
-              ✕
-            </button>
-          </div>
 
           {/* Citizen Quick Action Button */}
           {isCitizenView && (
@@ -1045,19 +1049,20 @@ export default function MapView(props: MapViewProps = {}) {
           ))}
         </div>
 
-        {/* ── Legend ── */}
-        <div style={{ padding:'12px 14px', borderTop:'1px solid var(--border)', fontSize:'0.68rem', color:'var(--text-muted)' }}>
-          <div style={{ fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', fontSize:'0.6rem', marginBottom:'6px' }}>Condition Score</div>
-          <div style={{ display:'flex', gap:'6px', flexWrap:'wrap' }}>
-            {COND.slice(1).map((label, i) => (
-              <span key={label} style={{ display:'flex', alignItems:'center', gap:'3px', fontSize:'0.62rem' }}>
-                <span style={{ width:'7px', height:'7px', borderRadius:'50%', background: COND_COLOR[i+1], display:'inline-block' }} />
-                {label}
-              </span>
-            ))}
+          {/* ── Legend ── */}
+          <div style={{ padding:'12px 14px', borderTop:'1px solid var(--border)', fontSize:'0.68rem', color:'var(--text-muted)' }}>
+            <div style={{ fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', fontSize:'0.6rem', marginBottom:'6px' }}>Condition Score</div>
+            <div style={{ display:'flex', gap:'6px', flexWrap:'wrap' }}>
+              {COND.slice(1).map((label, i) => (
+                <span key={label} style={{ display:'flex', alignItems:'center', gap:'3px', fontSize:'0.62rem' }}>
+                  <span style={{ width:'7px', height:'7px', borderRadius:'50%', background: COND_COLOR[i+1], display:'inline-block' }} />
+                  {label}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+        </>
       )}
 
       {/* ════════════ Leaflet Map ════════════ */}
@@ -1066,6 +1071,7 @@ export default function MapView(props: MapViewProps = {}) {
         {!isSidebarOpen && (
           <button
             onClick={() => setIsSidebarOpen(true)}
+            className="min-h-[40px] sm:min-h-[34px]"
             style={{
               position: 'absolute',
               top: '12px',
@@ -1092,32 +1098,20 @@ export default function MapView(props: MapViewProps = {}) {
         )}
 
         {/* Floating Top Controls (Basemap Switcher & Locate Me) */}
-        <div style={{
-          position: 'absolute',
-          top: '12px',
-          right: '12px',
-          zIndex: 1000,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
-          justifyContent: 'flex-end',
-        }}>
+        <div
+          className="absolute top-3 right-3 z-[1000] flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end max-w-[calc(100%-150px)] sm:max-w-none"
+        >
           {/* Basemap Indicator: Sat Only */}
-          <div style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            padding: '5px 10px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            boxShadow: 'var(--card-shadow)',
-            backdropFilter: 'blur(8px)',
-            fontSize: '0.68rem',
-            fontWeight: 700,
-            color: 'var(--teal)',
-          }}>
+          <div
+            className="hidden md:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[0.68rem] font-bold"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              boxShadow: 'var(--card-shadow)',
+              backdropFilter: 'blur(8px)',
+              color: 'var(--teal)',
+            }}
+          >
             <span>🛰️</span>
             <span>Sat Map</span>
           </div>
@@ -1127,65 +1121,49 @@ export default function MapView(props: MapViewProps = {}) {
             onClick={handleLocateMe}
             disabled={locating}
             title="Locate My GPS Position"
+            className="min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-3 py-1.5 rounded-lg text-[0.7rem] font-bold cursor-pointer flex items-center gap-1.5"
             style={{
               background: userLocation ? 'rgba(0,188,212,0.18)' : 'var(--surface)',
               border: `1px solid ${userLocation ? 'var(--teal)' : 'var(--border)'}`,
-              borderRadius: '8px',
-              padding: '5px 11px',
               color: userLocation ? 'var(--teal)' : 'var(--text)',
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              cursor: 'pointer',
               boxShadow: 'var(--card-shadow)',
               backdropFilter: 'blur(8px)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
             }}
           >
             <span style={{ fontSize: '11px' }}>📍</span>
-            <span>{locating ? 'Locating…' : userLocation ? 'GPS Active' : 'Locate Me'}</span>
+            <span className="hidden sm:inline">{locating ? 'Locating…' : userLocation ? 'GPS Active' : 'Locate Me'}</span>
+            <span className="sm:hidden">{locating ? '…' : 'GPS'}</span>
           </button>
+
           {/* Offline Map Cache Button */}
           <button
             onClick={handleCacheMap}
             disabled={offlineCaching}
             title="Cache Park Map for Offline Navigation"
+            className="min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-3 py-1.5 rounded-lg text-[0.7rem] font-bold cursor-pointer flex items-center gap-1.5"
             style={{
               background: offlineMapReady ? 'rgba(16,185,129,0.18)' : 'var(--surface)',
               border: `1px solid ${offlineMapReady ? '#10b981' : 'var(--border)'}`,
-              borderRadius: '8px',
-              padding: '5px 11px',
               color: offlineMapReady ? '#10b981' : 'var(--text)',
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              cursor: 'pointer',
               boxShadow: 'var(--card-shadow)',
               backdropFilter: 'blur(8px)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
             }}
           >
             <span>{offlineCaching ? '⏳' : offlineMapReady ? '✅' : '📥'}</span>
-            <span>{offlineCaching ? 'Caching…' : offlineMapReady ? 'Offline Ready' : 'Cache Offline'}</span>
+            <span className="hidden sm:inline">{offlineCaching ? 'Caching…' : offlineMapReady ? 'Offline Ready' : 'Cache Offline'}</span>
           </button>
 
           {/* Geofence Status Badge */}
-          <div style={{
-            background: 'rgba(0,188,212,0.12)',
-            border: '1px solid rgba(0,188,212,0.4)',
-            borderRadius: '8px',
-            padding: '5px 11px',
-            fontSize: '0.7rem',
-            color: 'var(--teal)',
-            fontWeight: 700,
-            boxShadow: 'var(--card-shadow)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-          }}>
+          <div
+            className="hidden lg:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[0.7rem] font-bold"
+            style={{
+              background: 'rgba(0,188,212,0.12)',
+              border: '1px solid rgba(0,188,212,0.4)',
+              color: 'var(--teal)',
+              boxShadow: 'var(--card-shadow)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
             <span>🛡️</span>
             <span>Geofenced: NDNP Included Area</span>
           </div>
@@ -1194,42 +1172,18 @@ export default function MapView(props: MapViewProps = {}) {
           <button
             onClick={() => setFlyTarget(PARK_CENTER)}
             title="Recenter view inside NDNP Included Area"
+            className="min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-3 py-1.5 rounded-lg text-[0.7rem] font-semibold cursor-pointer flex items-center gap-1"
             style={{
               background: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: '8px',
-              padding: '5px 11px',
               color: 'var(--text)',
-              fontSize: '0.7rem',
-              fontWeight: 600,
-              cursor: 'pointer',
               boxShadow: 'var(--card-shadow)',
               backdropFilter: 'blur(8px)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
             }}
           >
             <span>🎯</span>
-            <span>Recenter</span>
+            <span className="hidden sm:inline">Recenter</span>
           </button>
-
-          {/* English Harbour badge */}
-          <div style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            padding: '5px 10px',
-            fontSize: '0.68rem',
-            color: 'var(--teal)',
-            fontWeight: 700,
-            boxShadow: 'var(--card-shadow)',
-            backdropFilter: 'blur(8px)',
-            letterSpacing: '0.02em',
-            display: 'none',
-          }} className="sm:block">
-            English Harbour
-          </div>
         </div>
 
         <MapContainer
@@ -1424,16 +1378,11 @@ export default function MapView(props: MapViewProps = {}) {
 
         {/* ── Coordinate bar ── */}
         {coords && (
-          <div style={{ position:'absolute', bottom:'10px', left:'10px', zIndex:1000, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'5px', padding:'4px 10px', fontFamily:'monospace', fontSize:'0.7rem', color:'var(--text)', boxShadow:'var(--card-shadow)', backdropFilter:'blur(4px)', display:'flex', gap:'12px' }}>
+          <div className="hidden sm:flex gap-3 tabular-nums" style={{ position:'absolute', bottom:'10px', left:'10px', zIndex:1000, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'5px', padding:'4px 10px', fontFamily:'monospace', fontSize:'0.7rem', color:'var(--text)', boxShadow:'var(--card-shadow)', backdropFilter:'blur(4px)' }}>
             <span>{coords[0].toFixed(5)}°N</span>
             <span>{Math.abs(coords[1]).toFixed(5)}°W</span>
           </div>
         )}
-
-        {/* ── Location badge ── */}
-        <div style={{ position:'absolute', top:'10px', right:'10px', zIndex:1000, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'6px', padding:'5px 10px', fontSize:'0.68rem', color:'var(--teal)', fontWeight:700, boxShadow:'var(--card-shadow)', backdropFilter:'blur(4px)', letterSpacing:'0.02em' }}>
-          English Harbour · Antigua
-        </div>
       </div>
 
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>

@@ -68,17 +68,8 @@ export function DataCollectionRecordsList({
       : records.filter((r) => r.type === selectedType)
 
   return (
-    <div style={{ marginTop: '36px' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '12px',
-        }}
-      >
+    <div className="mt-9 tabular-nums">
+      <div className="flex flex-col gap-3 mb-3">
         <div>
           <h2
             style={{
@@ -97,15 +88,12 @@ export function DataCollectionRecordsList({
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           <span
+            className="inline-flex items-center gap-1 shrink-0 mr-1"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
               fontSize: '0.7rem',
               color: 'var(--text-muted)',
-              marginRight: '4px',
             }}
           >
             <Filter size={12} /> Filter:
@@ -113,15 +101,11 @@ export function DataCollectionRecordsList({
           <button
             type="button"
             onClick={() => setSelectedType('all')}
+            className="shrink-0 min-h-[38px] px-3 rounded-md text-xs font-bold cursor-pointer"
             style={{
-              padding: '4px 10px',
-              borderRadius: '6px',
               border: `1px solid ${selectedType === 'all' ? 'var(--teal)' : 'var(--border)'}`,
               background: selectedType === 'all' ? 'rgba(13,148,136,0.14)' : 'var(--surface)',
               color: selectedType === 'all' ? 'var(--teal)' : 'var(--text-dim)',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer',
             }}
           >
             All ({records.length})
@@ -135,15 +119,11 @@ export function DataCollectionRecordsList({
                 key={t}
                 type="button"
                 onClick={() => setSelectedType(t)}
+                className="shrink-0 min-h-[38px] px-3 rounded-md text-xs font-bold cursor-pointer"
                 style={{
-                  padding: '4px 10px',
-                  borderRadius: '6px',
                   border: `1px solid ${active ? meta.color : 'var(--border)'}`,
                   background: active ? `${meta.color}1c` : 'var(--surface)',
                   color: active ? meta.color : 'var(--text-dim)',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
                 {meta.label} ({count})
@@ -153,8 +133,100 @@ export function DataCollectionRecordsList({
         </div>
       </div>
 
+      {/* Mobile stacked cards */}
+      <div className="md:hidden flex flex-col gap-2.5">
+        {filtered.length === 0 ? (
+          <div
+            className="card p-6 text-center text-sm"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '10px',
+              color: 'var(--text-muted)',
+            }}
+          >
+            No records recorded in this category yet.
+          </div>
+        ) : (
+          filtered.map((rec) => {
+            const meta = TYPE_META[rec.type]
+            const Icon = meta.Icon
+            const date = rec.timestamp
+              ? new Date(rec.timestamp).toLocaleDateString('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })
+              : '—'
+            return (
+              <div
+                key={`mobile-${rec.type}-${rec.id}`}
+                className="card p-3.5 rounded-[10px]"
+                style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '6px',
+                        background: `${rec.color}18`,
+                        border: `1px solid ${rec.color}38`,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: rec.color,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon size={14} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate" style={{ color: rec.color }}>
+                        {rec.typeLabel} · {rec.formCode}
+                      </div>
+                      <div className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
+                        {rec.title}
+                      </div>
+                    </div>
+                  </div>
+                  {rec.statusBadge ? (
+                    <span
+                      className="shrink-0"
+                      style={{
+                        fontSize: '0.65rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        color: rec.statusColor || 'var(--teal)',
+                        background: `${rec.statusColor || '#0d9488'}18`,
+                      }}
+                    >
+                      {rec.statusBadge}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="text-xs mb-2 leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+                  {rec.summary}
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Recorded: {date}
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Desktop table */}
       <div
-        className="card"
+        className="card hidden md:block"
         style={{
           overflow: 'hidden',
           background: 'var(--surface)',

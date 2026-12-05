@@ -202,16 +202,17 @@ export default async function FormsPage() {
   records.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: '1100px' }}>
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>Data Collection Forms</h1>
+    <div className="app-page" style={{ maxWidth: '1100px' }}>
+      <div className="mb-6 sm:mb-7">
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mb-1" style={{ color: 'var(--text)' }}>Data Collection Forms</h1>
         <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{visible.length} form{visible.length !== 1 ? 's' : ''} available for your role · All support offline submission via sync queue</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {visible.map(form => (
           <Link key={form.id} href={form.href}
-            style={{ display: 'block', textDecoration: 'none', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', padding: '18px 20px', transition: 'border-color 150ms, background 150ms', cursor: 'pointer' }}
+            className="block no-underline rounded-[10px] p-4 sm:p-5 transition-colors cursor-pointer"
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '10px' }}>
               <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: `${form.color}18`, border: `1px solid ${form.color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -221,7 +222,7 @@ export default async function FormsPage() {
                 <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text)', marginBottom: '2px' }}>{form.title}</div>
                 <div style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: form.color }}>{form.id}</div>
               </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" style={{ flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
             </div>
             <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>{form.desc}</p>
           </Link>

@@ -108,7 +108,7 @@ export default function CoralForm() {
       </FieldGroup>
 
       <FieldGroup title="Survey Parameters">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Depth (m)" required error={errors.depth_m}>
             <input type="number" step="0.1" min="0.1" value={form.depth_m} onChange={e => set('depth_m', e.target.value)} style={inputStyle} placeholder="e.g. 5.5" />
           </Field>
@@ -125,14 +125,17 @@ export default function CoralForm() {
       </FieldGroup>
 
       <FieldGroup title="Benthic Cover Categories">
-        <div style={{ background:'var(--surface)', border:`1px solid ${errors.benthic ? 'rgba(239,68,68,0.5)' : 'var(--border)'}`, borderRadius:'8px', padding:'16px', marginBottom:'4px' }}>
+        <div className="tabular-nums" style={{ background:'var(--surface)', border:`1px solid ${errors.benthic ? 'rgba(239,68,68,0.5)' : 'var(--border)'}`, borderRadius:'8px', padding:'16px', marginBottom:'4px' }}>
           {BENTHIC_CATS.map(cat => (
-            <div key={cat.key} style={{ display:'flex', alignItems:'center', gap:'12px', marginBottom:'10px' }}>
-              <div style={{ width:'110px', fontSize:'0.78rem', color:'var(--text)', flexShrink:0 }}>{cat.label}</div>
+            <div key={cat.key} className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 mb-3">
+              <div className="flex items-center justify-between sm:w-[110px] shrink-0">
+                <span style={{ fontSize:'0.78rem', color:'var(--text)' }}>{cat.label}</span>
+                <span className="sm:hidden text-xs font-bold" style={{ color:'var(--teal)' }}>{benthic[cat.key]}%</span>
+              </div>
               <input type="range" min={0} max={100} value={benthic[cat.key]}
                 onChange={e => setBenthic(p => ({...p, [cat.key]: parseInt(e.target.value)}))}
-                style={{ flex:1, accentColor:'var(--teal)' }} />
-              <div style={{ width:'42px', textAlign:'right', fontSize:'0.8rem', fontWeight:700, color:'var(--teal)' }}>{benthic[cat.key]}%</div>
+                className="w-full sm:flex-1 h-7" style={{ accentColor:'var(--teal)' }} />
+              <div className="hidden sm:block w-[42px] text-right text-[0.8rem] font-bold" style={{ color:'var(--teal)' }}>{benthic[cat.key]}%</div>
             </div>
           ))}
           <div style={{ borderTop:'1px solid var(--border)', paddingTop:'8px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
@@ -140,11 +143,11 @@ export default function CoralForm() {
             <span style={{ fontSize:'0.9rem', fontWeight:800, color: Math.abs(benthicSum-100) <= 1 ? 'var(--green)' : '#ef4444' }}>{benthicSum}%</span>
           </div>
         </div>
-        {errors.benthic && <div style={{ fontSize:'0.68rem', color:'#fca5a5', marginTop:'4px' }}>{errors.benthic}</div>}
+        {errors.benthic && <div style={{ fontSize:'0.68rem', color:'#ef4444', marginTop:'4px' }}>{errors.benthic}</div>}
       </FieldGroup>
 
       <FieldGroup title="Bleaching Observations">
-        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Bleaching Count" hint="Number of bleached colonies">
             <input type="number" min="0" value={form.bleaching_count} onChange={e => set('bleaching_count', e.target.value)} style={inputStyle} />
           </Field>

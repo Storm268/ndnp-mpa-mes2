@@ -84,7 +84,7 @@ export default function WaterQualityForm() {
             {stations.map(s => <option key={s.id} value={s.id}>{s.station_code} — {s.name}</option>)}
           </select>
         </Field>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Sample Bottle ID">
             <input value={sampleBottleId} onChange={e => setSampleBottleId(e.target.value)} style={inputStyle} placeholder="e.g. WQ-2024-001" />
           </Field>
@@ -98,7 +98,7 @@ export default function WaterQualityForm() {
       </FieldGroup>
 
       <FieldGroup title="In-Situ Parameters">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <Field label="pH (0–14)" error={errors.ph} hint="Acceptable: 7.8–8.4">
             <input type="number" step="0.01" min="0" max="14" value={ph} onChange={e => setPh(e.target.value)} style={inputStyle} placeholder="e.g. 8.1" />
           </Field>
@@ -115,7 +115,7 @@ export default function WaterQualityForm() {
             <input type="number" step="0.1" value={turbidityNtu} onChange={e => setTurbidityNtu(e.target.value)} style={inputStyle} placeholder="e.g. 2.5" />
           </Field>
           <Field label="Compliance Status">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '38px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '44px' }}>
               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: complianceColor, flexShrink: 0 }} />
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: complianceColor, textTransform: 'capitalize' }}>
                 {autoCompliance || 'Enter parameters above'}

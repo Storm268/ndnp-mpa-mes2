@@ -119,13 +119,14 @@ export default function IncidentForm() {
         </Field>
 
         <Field label="Severity Level" required error={errors.severity}>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '2px' }}>
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mt-0.5">
             {[1,2,3,4,5].map(n => (
               <button key={n} type="button" onClick={() => setSeverity(n)}
-                style={{ flex: 1, padding: '10px 4px', border: `2px solid ${n === severity ? SEV_COLORS[n-1] : 'var(--border)'}`, borderRadius: '8px', background: n === severity ? `${SEV_COLORS[n-1]}18` : 'var(--surface)', cursor: 'pointer', transition: 'all 150ms', textAlign: 'center' }}
+                className="min-h-[54px] px-1 py-2 rounded-lg cursor-pointer text-center transition-all"
+                style={{ border: `2px solid ${n === severity ? SEV_COLORS[n-1] : 'var(--border)'}`, background: n === severity ? `${SEV_COLORS[n-1]}18` : 'var(--surface)' }}
               >
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: n === severity ? SEV_COLORS[n-1] : 'var(--text-muted)' }}>{n}</div>
-                <div style={{ fontSize: '0.52rem', fontWeight: 700, color: n === severity ? SEV_COLORS[n-1] : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '1px' }}>{SEV_LABELS[n-1]}</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: n === severity ? SEV_COLORS[n-1] : 'var(--text-muted)' }}>{n}</div>
+                <div style={{ fontSize: '0.52rem', fontWeight: 700, color: n === severity ? SEV_COLORS[n-1] : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em', marginTop: '1px' }}>{SEV_LABELS[n-1]}</div>
               </button>
             ))}
           </div>

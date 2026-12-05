@@ -128,31 +128,18 @@ export default function RegisterPage() {
 
   return (
     <div
+      className="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10"
       style={{
-        minHeight: '100vh',
         background: 'var(--bg)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        padding: '40px 16px',
         fontFamily: 'var(--font-jakarta)',
       }}
     >
-      <div style={{ width: '100%', maxWidth: '540px' }}>
+      <div className="w-full max-w-[540px]">
         {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '32px', position: 'relative' }}>
-          <div style={{ position: 'absolute', top: 0, right: 0 }}>
-            <ThemeToggle />
-          </div>
+        <div className="flex items-center justify-between mb-6">
           <Link
             href="/"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              textDecoration: 'none',
-              marginBottom: '24px',
-            }}
+            className="inline-flex items-center gap-2 no-underline min-h-[44px]"
           >
             <div
               style={{
@@ -175,18 +162,20 @@ export default function RegisterPage() {
             </div>
             <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>NDNP Marine Park</span>
           </Link>
+          <ThemeToggle />
+        </div>
+
+        <div className="text-center mb-7">
           <h1
+            className="text-2xl sm:text-[26px] font-extrabold mb-2"
             style={{
-              fontSize: '26px',
-              fontWeight: '800',
               color: 'var(--text)',
-              marginBottom: '8px',
               letterSpacing: '-0.3px',
             }}
           >
             Citizen Registration
           </h1>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
+          <p className="text-[13px] sm:text-sm" style={{ color: 'var(--text-muted)' }}>
             Create your account to submit and track marine incidents &amp; citizen science sightings
           </p>
         </div>
@@ -217,11 +206,10 @@ export default function RegisterPage() {
         ) : (
           <form
             onSubmit={handleSubmit}
+            className="p-5 sm:p-7 rounded-2xl"
             style={{
               background: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '28px',
               boxShadow: 'var(--card-shadow)',
             }}
           >
@@ -260,14 +248,14 @@ export default function RegisterPage() {
                 color: 'var(--teal)',
               }}
             >
-              <ShieldCheck size={16} />
+              <ShieldCheck size={16} style={{ flexShrink: 0 }} />
               <span>
                 Default Access Role: <strong>Citizen / Resident</strong> (Granted automatically upon registration)
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ gridColumn: '1/-1' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Full Name *</label>
                 <input
                   required
@@ -277,7 +265,7 @@ export default function RegisterPage() {
                   onChange={(e) => update('full_name', e.target.value)}
                 />
               </div>
-              <div style={{ gridColumn: '1/-1' }}>
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Email Address *</label>
                 <input
                   required
@@ -350,7 +338,7 @@ export default function RegisterPage() {
                   onChange={(e) => update('id_number', e.target.value)}
                 />
               </div>
-              <div style={{ gridColumn: '1/-1' }}>
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Address</label>
                 <input
                   style={inputStyle}

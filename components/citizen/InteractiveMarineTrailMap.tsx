@@ -142,9 +142,14 @@ export default function InteractiveMarineTrailMap({
   const [cachedStatus, setCachedStatus] = useState<string | null>(null)
   const [isOfflineReady, setIsOfflineReady] = useState<boolean>(false)
 
-  // Drawer Panel State
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(showDrawer && initialDrawerOpen)
-  const [isMobileDrawerExpanded, setIsMobileDrawerExpanded] = useState<boolean>(false)
+  // Drawer Panel State (starts closed below md so mobile map has full width)
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
+
+  useEffect(() => {
+    if (showDrawer && initialDrawerOpen && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setIsDrawerOpen(true)
+    }
+  }, [showDrawer, initialDrawerOpen])
 
   // Check offline map status on load
   useEffect(() => {
@@ -643,15 +648,7 @@ export default function InteractiveMarineTrailMap({
 
         {/* FLOATING MAP TOOLBAR & CONTROLS */}
         <div
-          style={{
-            position: 'absolute',
-            top: '16px',
-            left: '16px',
-            zIndex: 1000,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-          }}
+          className="absolute top-3 left-3 z-[1000] flex flex-col gap-2"
         >
           {/* Layer and Base Map Controls */}
           <div
@@ -659,20 +656,20 @@ export default function InteractiveMarineTrailMap({
               background: 'var(--surface)',
               border: '1px solid var(--border)',
               borderRadius: '10px',
-              padding: '6px',
+              padding: '5px',
               boxShadow: 'var(--card-shadow)',
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
+              width: 'fit-content',
             }}
           >
             {/* Locate Me */}
             <button
               onClick={handleLocateMe}
               title="Pin live GPS location & evaluate geofence"
+              className="w-10 h-10 sm:w-9 sm:h-9"
               style={{
-                width: '36px',
-                height: '36px',
                 borderRadius: '8px',
                 background: userLocation ? 'rgba(0,188,212,0.15)' : 'var(--surface2)',
                 border: userLocation ? '1px solid var(--teal)' : '1px solid var(--border)',
@@ -690,9 +687,8 @@ export default function InteractiveMarineTrailMap({
             <button
               onClick={handleSaveOffline}
               title="Save map region offline"
+              className="w-10 h-10 sm:w-9 sm:h-9"
               style={{
-                width: '36px',
-                height: '36px',
                 borderRadius: '8px',
                 background: isOfflineReady ? 'rgba(16,185,129,0.15)' : 'var(--surface2)',
                 border: isOfflineReady ? '1px solid #10b981' : '1px solid var(--border)',
@@ -709,15 +705,13 @@ export default function InteractiveMarineTrailMap({
 
           {/* Quick Filter Pill Group */}
           <div
+            className="hidden sm:flex flex-col gap-1"
             style={{
               background: 'rgba(15, 23, 42, 0.85)',
               backdropFilter: 'blur(8px)',
               border: '1px solid rgba(255,255,255,0.12)',
               borderRadius: '10px',
               padding: '6px 8px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
               color: '#ffffff',
               fontSize: '11px',
               fontWeight: 600,
@@ -763,26 +757,20 @@ export default function InteractiveMarineTrailMap({
         </div>
 
         {/* TOP RIGHT: GUIDES DRAWER TOGGLE BUTTON (MOBILE / DESKTOP) */}
-        <div style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 1000, display: 'flex', gap: '8px' }}>
+        <div className="absolute top-3 right-3 md:top-14 z-[1000] flex gap-2">
           <button
             onClick={() => setIsDrawerOpen(!isDrawerOpen)}
+            className="min-h-[42px] sm:min-h-[36px] px-3 sm:px-3.5 py-2 rounded-[10px] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             style={{
-              padding: '8px 14px',
-              borderRadius: '10px',
               background: 'var(--surface)',
               border: '1px solid var(--border)',
               color: 'var(--text)',
-              fontSize: '12px',
-              fontWeight: 700,
               boxShadow: 'var(--card-shadow)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
             }}
           >
             <Compass size={15} color="var(--teal)" />
-            <span>{isDrawerOpen ? 'Hide Guides' : 'Heritage & Species Guides'}</span>
+            <span className="hidden sm:inline">{isDrawerOpen ? 'Hide Guides' : 'Heritage & Species Guides'}</span>
+            <span className="sm:hidden">{isDrawerOpen ? 'Hide Guides' : 'Guides'}</span>
           </button>
         </div>
 
@@ -850,26 +838,35 @@ export default function InteractiveMarineTrailMap({
         )}
       </div>
 
-      {/* HERITAGE & MARINE GUIDES DRAWER (SIDEBAR ON DESKTOP, COLLAPSIBLE) */}
+      {/* HERITAGE & MARINE GUIDES DRAWER (OVERLAY ON MOBILE, SIDEBAR ON DESKTOP) */}
       {showDrawer && isDrawerOpen && (
-        <div
-          style={{
-            width: '380px',
-            maxWidth: '100%',
-            height: '100%',
-            position: 'relative',
-            zIndex: 999,
-            flexShrink: 0,
-            boxShadow: '-4px 0 20px rgba(0,0,0,0.15)',
-          }}
-        >
-          <HeritageMarineGuidesDrawer
-            onSelectSite={handleSelectSite}
-            onSelectSpecies={handleSelectSpecies}
-            selectedId={selectedGuideId}
-            onToggleCollapse={() => setIsDrawerOpen(false)}
+        <>
+          <div
+            onClick={() => setIsDrawerOpen(false)}
+            className="md:hidden fixed inset-0 z-[1001] bg-black/50 backdrop-blur-[2px]"
           />
-        </div>
+          <div
+            className="fixed md:relative inset-y-0 right-0 w-[380px] max-w-[92vw] h-full z-[1002] md:z-[999] shrink-0"
+            style={{ boxShadow: '-4px 0 20px rgba(0,0,0,0.22)' }}
+          >
+            <HeritageMarineGuidesDrawer
+              onSelectSite={(site) => {
+                handleSelectSite(site)
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setIsDrawerOpen(false)
+                }
+              }}
+              onSelectSpecies={(species) => {
+                handleSelectSpecies(species)
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setIsDrawerOpen(false)
+                }
+              }}
+              selectedId={selectedGuideId}
+              onToggleCollapse={() => setIsDrawerOpen(false)}
+            />
+          </div>
+        </>
       )}
     </div>
   )
