@@ -1,9 +1,15 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
-import { MapContainer, TileLayer, Marker, useMapEvents, ZoomControl } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Polygon, useMapEvents, ZoomControl } from 'react-leaflet'
 import { divIcon, type LatLng } from 'leaflet'
 import { ArrowLeft, MapPin, Loader2 } from 'lucide-react'
 import { fixLeafletDefaultIcons } from '@/lib/leaflet-fix'
+import {
+  NDNP_GEOFENCE_BOUNDS,
+  NDNP_STATUTORY_BOUNDARY_COORDS,
+  isWithinNdnParkBounds,
+  isWithinStatutoryBoundary,
+} from '@/lib/visitor/geofence'
 
 fixLeafletDefaultIcons()
 
@@ -38,6 +44,8 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
   const [center, setCenter] = useState<[number, number]>(PARK_CENTER)
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null)
 
+  const [geofenceWarning, setGeofenceWarning] = useState<string | null>(null)
+
   // Request GPS on mount
   useEffect(() => {
     if (!navigator.geolocation) { setGpsStatus('error'); return }
@@ -45,6 +53,11 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
     navigator.geolocation.getCurrentPosition(
       pos => {
         const { latitude, longitude } = pos.coords
+        if (!isWithinNdnParkBounds([latitude, longitude]) || !isWithinStatutoryBoundary([latitude, longitude])) {
+          setGpsStatus('error')
+          setGeofenceWarning('Your GPS is outside the NDNP geofence — pick a location inside the park boundary.')
+          return
+        }
         setGpsCoords({ lat: latitude, lng: longitude })
         setCenter([latitude, longitude])
         setGpsStatus('ok')
@@ -58,15 +71,30 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
   }, [])
 
   const handleMapClick = useCallback((latlng: LatLng) => {
+    if (!isWithinNdnParkBounds([latlng.lat, latlng.lng]) || !isWithinStatutoryBoundary([latlng.lat, latlng.lng])) {
+      setGeofenceWarning('Location must be within the Nelson’s Dockyard National Park geofence boundary.')
+      return
+    }
+    setGeofenceWarning(null)
     setPicked({ lat: latlng.lat, lng: latlng.lng })
   }, [])
 
   const handleConfirm = () => {
-    if (picked) { onChange(picked); onClose() }
+    if (!picked) return
+    if (!isWithinNdnParkBounds([picked.lat, picked.lng]) || !isWithinStatutoryBoundary([picked.lat, picked.lng])) {
+      setGeofenceWarning('Selected coordinates are outside the NDNP geofence boundary.')
+      return
+    }
+    onChange(picked)
+    onClose()
   }
 
   const handleUseGps = () => {
-    if (gpsCoords) { setPicked(gpsCoords); setCenter([gpsCoords.lat, gpsCoords.lng]) }
+    if (gpsCoords && isWithinNdnParkBounds([gpsCoords.lat, gpsCoords.lng]) && isWithinStatutoryBoundary([gpsCoords.lat, gpsCoords.lng])) {
+      setGeofenceWarning(null)
+      setPicked(gpsCoords)
+      setCenter([gpsCoords.lat, gpsCoords.lng])
+    }
   }
 
   return (
@@ -95,11 +123,20 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
       </div>
 
       {/* Map */}
-      <div style={{ flex:1, position:'relative' }}>
+      <div style={{ flex:1, position:'relative', isolation:'isolate', zIndex: 0 }}>
+        {geofenceWarning && (
+          <div style={{ position:'absolute', top:'12px', left:'50%', transform:'translateX(-50%)', zIndex:1000, background:'rgba(220,38,38,0.95)', color:'#fff', padding:'8px 14px', borderRadius:'8px', fontSize:'12px', fontWeight:700, maxWidth:'90%', textAlign:'center', boxShadow:'0 4px 16px rgba(0,0,0,0.4)' }}>
+            {geofenceWarning}
+          </div>
+        )}
         <MapContainer
           key={center.join(',')}
           center={center}
           zoom={PARK_ZOOM}
+          minZoom={14}
+          maxZoom={19}
+          maxBounds={NDNP_GEOFENCE_BOUNDS}
+          maxBoundsViscosity={1.0}
           zoomControl={false}
           style={{ width:'100%', height:'100%' }}
         >
@@ -117,6 +154,35 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
             opacity={0.7}
           />
 
+          <Polygon
+            positions={[
+              [
+                [18.0, -63.0],
+                [18.0, -60.5],
+                [16.0, -60.5],
+                [16.0, -63.0],
+              ],
+              NDNP_STATUTORY_BOUNDARY_COORDS,
+            ]}
+            pathOptions={{
+              stroke: false,
+              fillColor: '#020b14',
+              fillOpacity: 0.45,
+            }}
+            interactive={false}
+          />
+
+          <Polygon
+            positions={NDNP_STATUTORY_BOUNDARY_COORDS}
+            pathOptions={{
+              color: '#00bcd4',
+              weight: 2,
+              dashArray: '6, 5',
+              fillColor: '#00bcd4',
+              fillOpacity: 0.04,
+            }}
+          />
+
           {/* GPS position indicator */}
           {gpsCoords && (
             <Marker position={[gpsCoords.lat, gpsCoords.lng]} icon={divIcon({
@@ -131,6 +197,11 @@ export default function MapLocationPicker({ value, onChange, onClose }: Props) {
               draggable
               eventHandlers={{ dragend: e => {
                 const ll = (e.target as { getLatLng: () => LatLng }).getLatLng()
+                if (!isWithinNdnParkBounds([ll.lat, ll.lng]) || !isWithinStatutoryBoundary([ll.lat, ll.lng])) {
+                  setGeofenceWarning('Location must remain inside the NDNP geofence boundary.')
+                  return
+                }
+                setGeofenceWarning(null)
                 setPicked({ lat: ll.lat, lng: ll.lng })
               }}}
             />

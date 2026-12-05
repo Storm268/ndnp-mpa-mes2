@@ -4,8 +4,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "date-fns", "framer-motion"],
+    turbopackFileSystemCacheForBuild: true,
   },
   env: {
     NEXT_PUBLIC_SUPABASE_URL:

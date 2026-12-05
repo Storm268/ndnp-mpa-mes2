@@ -8,7 +8,7 @@ export default async function MapsPage() {
   if (!user) redirect('/login')
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-100px)] md:h-[calc(100vh-52px)] overflow-hidden">
+    <div className="flex flex-col h-[calc(100dvh-100px)] md:h-[calc(100vh-52px)] overflow-hidden relative z-0 isolate">
       {/* Page header */}
       <div className="px-4 py-2.5 md:px-7 md:py-3.5 border-b border-[var(--border)] bg-[var(--surface)] shrink-0 flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -21,8 +21,8 @@ export default async function MapsPage() {
         </div>
       </div>
       {/* Map fills remaining height */}
-      <div style={{ flex:1, overflow:'hidden', display:'flex', minHeight: 0 }}>
-        <MapLoader />
+      <div style={{ flex:1, overflow:'hidden', display:'flex', minHeight: 0, position: 'relative', isolation: 'isolate', zIndex: 0 }}>
+        <MapLoader initialSidebarOpen={true} />
       </div>
     </div>
   )

@@ -21,7 +21,11 @@ import {
   CORE_DOCKYARD_ZONE,
   PARK_TRAILS,
   PARK_LANDMARKS,
+  NDNP_GEOFENCE_BOUNDS,
+  NDNP_STATUTORY_BOUNDARY_COORDS,
   evaluateGeofence,
+  isWithinNdnParkBounds,
+  clampToNdnParkBounds,
   type ZoneDefinition,
   type ParkLandmark,
 } from '@/lib/visitor/geofence'
@@ -100,8 +104,25 @@ function MapController({
   const map = useMap()
 
   useEffect(() => {
+    map.setMaxBounds(NDNP_GEOFENCE_BOUNDS)
+    map.setMinZoom(14)
+    const enforceBounds = () => {
+      const c = map.getCenter()
+      if (!isWithinNdnParkBounds([c.lat, c.lng])) {
+        map.panInsideBounds(NDNP_GEOFENCE_BOUNDS, { animate: false })
+      }
+    }
+    map.on('moveend', enforceBounds)
+    map.on('zoomend', enforceBounds)
+    return () => {
+      map.off('moveend', enforceBounds)
+      map.off('zoomend', enforceBounds)
+    }
+  }, [map])
+
+  useEffect(() => {
     if (focusCoords) {
-      map.flyTo(focusCoords, zoomLevel, {
+      map.flyTo(clampToNdnParkBounds(focusCoords), zoomLevel, {
         animate: true,
         duration: 1.2,
       })
@@ -169,6 +190,16 @@ export default function InteractiveMarineTrailMap({
       (pos) => {
         setIsLocating(false)
         const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude]
+        if (!isWithinNdnParkBounds(coords)) {
+          const parkDefault: [number, number] = [17.0076, -61.7644]
+          setUserLocation(null)
+          setSelectedFocus(parkDefault)
+          setFocusZoom(15)
+          setActiveGeofenceAlert(null)
+          setCachedStatus('Outside NDNP Geofence — map view remains locked to park boundary.')
+          setTimeout(() => setCachedStatus(null), 5000)
+          return
+        }
         setUserLocation(coords)
         setSelectedFocus(coords)
         setFocusZoom(16)
@@ -233,18 +264,15 @@ export default function InteractiveMarineTrailMap({
   }, [])
 
   return (
-    <div style={{ display: 'flex', width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', width: '100%', height: mapHeight, position: 'relative', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
       {/* MAP VIEW CONTAINER */}
-      <div style={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden' }}>
+      <div style={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
         <MapContainer
           center={mapCenter}
           zoom={currentZoom}
-          minZoom={12}
+          minZoom={14}
           maxZoom={19}
-          maxBounds={[
-            [16.9850, -61.7950],
-            [17.0350, -61.7350],
-          ]}
+          maxBounds={NDNP_GEOFENCE_BOUNDS}
           maxBoundsViscosity={1.0}
           zoomControl={false}
           style={{ height: '100%', width: '100%', background: '#0f172a' }}
@@ -259,18 +287,28 @@ export default function InteractiveMarineTrailMap({
             errorTileUrl={OFFLINE_FALLBACK_TILE_DATA_URL}
           />
 
-          {/* 0. STATUTORY PARK GEOFENCE BOUNDARY (OUTER PERIMETER) */}
+          {/* Outer Exclusion Mask outside NDNP Boundary */}
           <Polygon
             positions={[
-              [17.0280, -61.7850],
-              [17.0320, -61.7600],
-              [17.0250, -61.7400],
-              [17.0000, -61.7380],
-              [16.9880, -61.7500],
-              [16.9880, -61.7800],
-              [17.0100, -61.7920],
-              [17.0280, -61.7850],
+              [
+                [18.0, -63.0],
+                [18.0, -60.5],
+                [16.0, -60.5],
+                [16.0, -63.0],
+              ],
+              NDNP_STATUTORY_BOUNDARY_COORDS,
             ]}
+            pathOptions={{
+              stroke: false,
+              fillColor: '#020b14',
+              fillOpacity: 0.45,
+            }}
+            interactive={false}
+          />
+
+          {/* 0. STATUTORY PARK GEOFENCE BOUNDARY (OUTER PERIMETER) */}
+          <Polygon
+            positions={NDNP_STATUTORY_BOUNDARY_COORDS}
             pathOptions={{
               color: '#00bcd4',
               weight: 2,
@@ -648,7 +686,7 @@ export default function InteractiveMarineTrailMap({
 
         {/* FLOATING MAP TOOLBAR & CONTROLS */}
         <div
-          className="absolute top-3 left-3 z-[1000] flex flex-col gap-2"
+          className="absolute top-3 left-3 z-[20] flex flex-col gap-2"
         >
           {/* Layer and Base Map Controls */}
           <div
@@ -757,7 +795,7 @@ export default function InteractiveMarineTrailMap({
         </div>
 
         {/* TOP RIGHT: GUIDES DRAWER TOGGLE BUTTON (MOBILE / DESKTOP) */}
-        <div className="absolute top-3 right-3 md:top-14 z-[1000] flex gap-2">
+        <div className="absolute top-3 right-3 md:top-14 z-[20] flex gap-2">
           <button
             onClick={() => setIsDrawerOpen(!isDrawerOpen)}
             className="min-h-[42px] sm:min-h-[36px] px-3 sm:px-3.5 py-2 rounded-[10px] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
@@ -782,7 +820,7 @@ export default function InteractiveMarineTrailMap({
               bottom: '24px',
               left: '50%',
               transform: 'translateX(-50%)',
-              zIndex: 1000,
+              zIndex: 20,
               background: '#0f172a',
               color: '#ffffff',
               border: '1px solid rgba(0,188,212,0.4)',
@@ -809,7 +847,7 @@ export default function InteractiveMarineTrailMap({
               top: '80px',
               left: '50%',
               transform: 'translateX(-50%)',
-              zIndex: 1000,
+              zIndex: 20,
               maxWidth: '90%',
               width: '460px',
               background: activeGeofenceAlert.alertLevel === 'danger' ? '#ef4444' : '#2563eb',
@@ -843,10 +881,10 @@ export default function InteractiveMarineTrailMap({
         <>
           <div
             onClick={() => setIsDrawerOpen(false)}
-            className="md:hidden fixed inset-0 z-[1001] bg-black/50 backdrop-blur-[2px]"
+            className="md:hidden absolute inset-0 z-[25] bg-black/50 backdrop-blur-[2px]"
           />
           <div
-            className="fixed md:relative inset-y-0 right-0 w-[380px] max-w-[92vw] h-full z-[1002] md:z-[999] shrink-0"
+            className="absolute md:relative inset-y-0 right-0 w-[380px] max-w-[92vw] h-full z-[30] md:z-[20] shrink-0"
             style={{ boxShadow: '-4px 0 20px rgba(0,0,0,0.22)' }}
           >
             <HeritageMarineGuidesDrawer

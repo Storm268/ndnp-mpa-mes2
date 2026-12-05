@@ -6,7 +6,8 @@ import { signOutAndRedirect } from '@/lib/supabase/auth-helpers'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ThemeToggle } from '@/components/theme-toggle'
-import MapLoader from '@/components/map/MapLoader'
+import InteractiveMapLoader from '@/components/citizen/InteractiveMapLoader'
+import GeofenceAlertBanner from '@/components/citizen/GeofenceAlertBanner'
 import { getAllReports } from '@/lib/offline/db'
 import {
   Search,
@@ -653,17 +654,20 @@ export default function CitizenPortalPage() {
           )}
         </div>
 
-        {/* Tab 1: Park GIS Map */}
+        {/* Tab 1: Citizen Interactive Marine & Trail Map */}
         {activeTab === 'map' && (
           <div className="mb-8">
+            <div className="rounded-t-2xl overflow-hidden border border-b-0 border-[var(--border)]">
+              <GeofenceAlertBanner />
+            </div>
             <div
-              className="h-[430px] sm:h-[540px] md:h-[620px] w-full rounded-2xl overflow-hidden border border-[var(--border)] relative"
-              style={{ boxShadow: 'var(--card-shadow)' }}
+              className="h-[430px] sm:h-[540px] md:h-[620px] w-full rounded-b-2xl overflow-hidden border border-[var(--border)] relative"
+              style={{ boxShadow: 'var(--card-shadow)', isolation: 'isolate', zIndex: 1 }}
             >
-              <MapLoader isCitizenView={true} initialSidebarOpen={true} />
+              <InteractiveMapLoader showDrawer={true} initialDrawerOpen={true} />
             </div>
             <div className="mt-2.5 flex justify-between items-center text-xs text-[var(--text-muted)] px-1">
-              <span>Interactive GIS layers: Shapefile boundaries, UNESCO heritage monuments, water quality stations &amp; wildlife clusters.</span>
+              <span>Interactive citizen map: UNESCO World Heritage landmarks, marine trails, coral sanctuary zones &amp; species habitats.</span>
             </div>
           </div>
         )}

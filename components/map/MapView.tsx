@@ -22,6 +22,17 @@ import {
   getLayerGlyph,
   getUserLocationIcon,
 } from '@/lib/map-icons'
+import {
+  NDNP_GEOFENCE_BOUNDS,
+  NDNP_STATUTORY_BOUNDARY_COORDS,
+  RESTRICTED_MARINE_ZONE,
+  CORE_DOCKYARD_ZONE,
+  evaluateGeofence,
+  isWithinNdnParkBounds,
+  isWithinStatutoryBoundary,
+  clampToNdnParkBounds,
+  type ZoneDefinition,
+} from '@/lib/visitor/geofence'
 
 // Override default Leaflet icon settings to use original Leaflet default icons via CDN as fallback
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl
@@ -130,6 +141,13 @@ function extractGisFeatures(geojson: any) {
     const t = f.geometry.type
     if (t === 'Point' || t === 'MultiPoint') {
       pointFeatures.push(f)
+    } else if (t === 'GeometryCollection' && Array.isArray(f.geometry.geometries)) {
+      for (const g of f.geometry.geometries) {
+        if (!g) continue
+        const sub = { ...f, geometry: g }
+        if (g.type === 'Point' || g.type === 'MultiPoint') pointFeatures.push(sub)
+        else nonPointFeatures.push(sub)
+      }
     } else {
       nonPointFeatures.push(f)
     }
@@ -422,44 +440,21 @@ function CoordTracker({ onCoords }: { onCoords: (lat: number, lng: number) => vo
 
 // ── English Harbour, Antigua — 17.0058°N, 61.7641°W ──────────
 const PARK_CENTER: [number, number] = [17.0058, -61.7641]
-const PARK_ZOOM = 13
+const PARK_ZOOM = 14
 
-// ── NDNP Geofence Bounds (Nelson's Dockyard National Park Included Area Only) ──
-// Southwest corner: [16.9850, -61.7950] | Northeast corner: [17.0350, -61.7350]
-const NDNP_GEOFENCE_BOUNDS: [[number, number], [number, number]] = [
-  [16.9850, -61.7950],
-  [17.0350, -61.7350],
+// Outer exclusion mask surrounding the NDNP statutory park boundary
+const OUTER_GEOFENCE_MASK_COORDS: [number, number][][] = [
+  [
+    [18.0, -63.0],
+    [18.0, -60.5],
+    [16.0, -60.5],
+    [16.0, -63.0],
+  ],
+  NDNP_STATUTORY_BOUNDARY_COORDS,
 ]
 
-// Statutory Conservation Boundary coordinates for Nelson's Dockyard National Park (120 km²)
-const NDNP_STATUTORY_BOUNDARY_COORDS: [number, number][] = [
-  [17.0280, -61.7850], // NW: Falmouth northern heights
-  [17.0320, -61.7600], // N: Dow's Hill northern buffer
-  [17.0250, -61.7400], // NE: Bethesda / Blockhouse eastern ridge
-  [17.0000, -61.7380], // E: Standfast Point / Indian Creek headland
-  [16.9880, -61.7500], // SE: South Shirley Heights offshore marine limit
-  [16.9880, -61.7800], // S: South Falmouth offshore marine limit
-  [17.0100, -61.7920], // SW: West Falmouth Harbour boundary
-  [17.0280, -61.7850], // Close perimeter
-]
-
-// Fort Berkeley Coral Restoration Sanctuary (Restricted Zone)
-const RESTRICTED_CORAL_ZONE_COORDS: [number, number][] = [
-  [17.0050, -61.7675],
-  [17.0085, -61.7690],
-  [17.0095, -61.7650],
-  [17.0065, -61.7635],
-  [17.0050, -61.7675],
-]
-
-// Nelson's Dockyard Core Operational Hub (Regulated Zone)
-const CORE_DOCKYARD_HUB_COORDS: [number, number][] = [
-  [17.0060, -61.7660],
-  [17.0115, -61.7650],
-  [17.0110, -61.7610],
-  [17.0055, -61.7620],
-  [17.0060, -61.7660],
-]
+const RESTRICTED_CORAL_ZONE_COORDS = RESTRICTED_MARINE_ZONE.coordinates
+const CORE_DOCKYARD_HUB_COORDS = CORE_DOCKYARD_ZONE.coordinates
 
 export interface MapViewProps {
   isCitizenView?: boolean
@@ -475,21 +470,40 @@ function MapFlyController({ target }: { target: [number, number] | null }) {
   const map = useMap()
   useEffect(() => {
     if (target) {
-      map.flyTo(target, 16, { duration: 1.2 })
+      const safeTarget = clampToNdnParkBounds(target)
+      map.flyTo(safeTarget, 16, { duration: 1.0 })
     }
   }, [map, target])
   return null
 }
 
-function MapGeofenceController({ bounds }: { bounds: [[number, number], [number, number]] }) {
+function MapGeofenceController({
+  bounds,
+  onMapClick,
+}: {
+  bounds: [[number, number], [number, number]]
+  onMapClick: (lat: number, lng: number) => void
+}) {
   const map = useMap()
+  useMapEvents({
+    click: (e) => onMapClick(e.latlng.lat, e.latlng.lng),
+  })
   useEffect(() => {
     map.setMaxBounds(bounds)
-    map.setMinZoom(12)
+    map.setMinZoom(14)
     map.setMaxZoom(19)
-    // Keep map inside bounds
-    if (!map.getBounds().intersects(bounds)) {
-      map.fitBounds(bounds)
+    const enforceBounds = () => {
+      const center = map.getCenter()
+      if (!isWithinNdnParkBounds([center.lat, center.lng])) {
+        map.panInsideBounds(bounds, { animate: false })
+      }
+    }
+    enforceBounds()
+    map.on('moveend', enforceBounds)
+    map.on('zoomend', enforceBounds)
+    return () => {
+      map.off('moveend', enforceBounds)
+      map.off('zoomend', enforceBounds)
     }
   }, [map, bounds])
   return null
@@ -558,27 +572,41 @@ export default function MapView(props: MapViewProps = {}) {
     setTimeout(() => setOfflineStatusMsg(null), 4000)
   }
   const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null)
+  const [geofenceZoneAlert, setGeofenceZoneAlert] = useState<ZoneDefinition | null>(null)
+  const [geofenceNotice, setGeofenceNotice] = useState<string | null>(null)
 
   function handleLocateMe() {
     if (typeof window === 'undefined' || !navigator.geolocation) {
       const fallback: [number, number] = [17.0076, -61.7645]
       setUserLocation(fallback)
       setFlyTarget(fallback)
+      setGeofenceZoneAlert(evaluateGeofence(fallback))
       return
     }
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       pos => {
         const c: [number, number] = [pos.coords.latitude, pos.coords.longitude]
+        setLocating(false)
+        if (!isWithinNdnParkBounds(c)) {
+          setUserLocation(null)
+          setFlyTarget(PARK_CENTER)
+          setGeofenceZoneAlert(null)
+          setGeofenceNotice(`GPS (${c[0].toFixed(4)}°N, ${Math.abs(c[1]).toFixed(4)}°W) is outside NDNP geofence — map locked to park boundary.`)
+          setTimeout(() => setGeofenceNotice(null), 6000)
+          return
+        }
+        setGeofenceNotice(null)
         setUserLocation(c)
         setFlyTarget(c)
-        setLocating(false)
+        setGeofenceZoneAlert(evaluateGeofence(c))
       },
       err => {
         console.warn('Geolocation denied/failed:', err)
         const fallback: [number, number] = [17.0076, -61.7645]
         setUserLocation(fallback)
         setFlyTarget(fallback)
+        setGeofenceZoneAlert(evaluateGeofence(fallback))
         setLocating(false)
       },
       { timeout: 8000, enableHighAccuracy: true }
@@ -608,10 +636,24 @@ export default function MapView(props: MapViewProps = {}) {
     checkRole()
   }, [])
 
-  // Fetch GIS layers
+  // Fetch GIS layers (with authenticated API fallback so shaders always load)
   const fetchLayers = useCallback(async () => {
     const sb = createClient()
-    const { data } = await sb.from('park_layers').select('*').order('created_at', { ascending: false })
+    const { data, error } = await sb.from('park_layers').select('*').order('created_at', { ascending: false })
+    if (!error && Array.isArray(data) && data.length > 0) {
+      setParkLayers(data as ParkLayer[])
+      return
+    }
+    try {
+      const res = await fetch('/api/map/layers', { cache: 'no-store' })
+      if (res.ok) {
+        const json = await res.json()
+        if (Array.isArray(json.layers)) {
+          setParkLayers(json.layers as ParkLayer[])
+          return
+        }
+      }
+    } catch {}
     setParkLayers((data ?? []) as ParkLayer[])
   }, [])
 
@@ -706,6 +748,12 @@ export default function MapView(props: MapViewProps = {}) {
     setRenamingId(null)
   }
 
+  async function setAllLayersVisible(visible: boolean) {
+    setParkLayers(p => p.map(l => ({ ...l, is_visible: visible })))
+    const sb = createClient()
+    await sb.from('park_layers').update({ is_visible: visible }).neq('id', '00000000-0000-0000-0000-000000000000')
+  }
+
   // ── Fetch all map data ──────────────────────────────────────
   const fetchData = useCallback(async () => {
     const sb = createClient()
@@ -769,17 +817,17 @@ export default function MapView(props: MapViewProps = {}) {
   )
 
   return (
-    <div style={{ display:'flex', width:'100%', height: height || '100%', position:'relative', overflow: 'hidden' }}>
+    <div style={{ display:'flex', width:'100%', height: height || '100%', position:'relative', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
 
       {/* ════════════ Left control panel (overlay drawer on mobile, sidebar on md+) ════════════ */}
       {isSidebarOpen && (
         <>
           <div
             onClick={() => setIsSidebarOpen(false)}
-            className="md:hidden fixed inset-0 z-[1004] bg-black/50 backdrop-blur-[2px]"
+            className="md:hidden absolute inset-0 z-[25] bg-black/50 backdrop-blur-[2px]"
           />
           <div
-            className="fixed md:relative inset-y-0 left-0 z-[1005] md:z-[1000] w-[280px] max-w-[85vw] flex flex-col overflow-y-auto shrink-0"
+            className="absolute md:relative inset-y-0 left-0 z-[30] md:z-[20] w-[280px] max-w-[85vw] flex flex-col overflow-y-auto shrink-0"
             style={{
               background:'var(--surface)',
               borderRight:'1px solid var(--border)',
@@ -930,20 +978,34 @@ export default function MapView(props: MapViewProps = {}) {
 
         {/* ── GIS / Shapefile layers ── */}
         <div style={{ padding:'14px', borderTop:'1px solid var(--border)', flex:1 }}>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'10px' }}>
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'10px', gap:'6px' }}>
             <div style={{ fontSize:'0.6rem', fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-muted)' }}>
-              GIS Layers ({parkLayers.length})
+              GIS Layers ({parkLayers.filter(l => l.is_visible).length}/{parkLayers.length})
             </div>
-            {isAdmin && (
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-                title="Upload Shapefile ZIP (.shp, .dbf, .shx)"
-                style={{ fontSize:'0.68rem', fontWeight:700, color:'var(--teal)', background:'transparent', border:'none', cursor:'pointer', display:'flex', alignItems:'center', gap:'3px', padding:'2px 4px' }}
-              >
-                <span>+</span> Upload
-              </button>
-            )}
+            <div style={{ display:'flex', alignItems:'center', gap:'6px' }}>
+              {parkLayers.length > 0 && (
+                <button
+                  onClick={() => {
+                    const anyHidden = parkLayers.some(l => !l.is_visible)
+                    setAllLayersVisible(anyHidden)
+                  }}
+                  title="Toggle all GIS shader layers"
+                  style={{ fontSize:'0.65rem', fontWeight:700, color:'var(--text-dim)', background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'4px', cursor:'pointer', padding:'2px 6px' }}
+                >
+                  {parkLayers.some(l => !l.is_visible) ? 'Show All' : 'Hide All'}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  title="Upload Shapefile ZIP (.shp, .dbf, .shx)"
+                  style={{ fontSize:'0.68rem', fontWeight:700, color:'var(--teal)', background:'transparent', border:'none', cursor:'pointer', display:'flex', alignItems:'center', gap:'3px', padding:'2px 4px' }}
+                >
+                  <span>+</span> Upload
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Hidden file input */}
@@ -1066,7 +1128,7 @@ export default function MapView(props: MapViewProps = {}) {
       )}
 
       {/* ════════════ Leaflet Map ════════════ */}
-      <div style={{ flex:1, position:'relative', height: '100%', overflow: 'hidden' }}>
+      <div style={{ flex:1, position:'relative', height: '100%', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
         {/* Floating Button to re-open sidebar when collapsed */}
         {!isSidebarOpen && (
           <button
@@ -1076,7 +1138,7 @@ export default function MapView(props: MapViewProps = {}) {
               position: 'absolute',
               top: '12px',
               left: '12px',
-              zIndex: 1000,
+              zIndex: 20,
               background: 'var(--surface)',
               border: '1px solid var(--border)',
               borderRadius: '8px',
@@ -1099,7 +1161,7 @@ export default function MapView(props: MapViewProps = {}) {
 
         {/* Floating Top Controls (Basemap Switcher & Locate Me) */}
         <div
-          className="absolute top-3 right-3 z-[1000] flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end max-w-[calc(100%-150px)] sm:max-w-none"
+          className="absolute top-3 right-3 z-[20] flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end max-w-[calc(100%-150px)] sm:max-w-none"
         >
           {/* Basemap Indicator: Sat Only */}
           <div
@@ -1186,10 +1248,37 @@ export default function MapView(props: MapViewProps = {}) {
           </button>
         </div>
 
+        {/* Geofence Zone / Out-of-Bounds Enforcement Banner */}
+        {(geofenceNotice || geofenceZoneAlert) && (
+          <div
+            className="absolute top-14 left-1/2 -translate-x-1/2 z-[20] max-w-[92%] w-[460px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs font-bold text-white shadow-xl"
+            style={{
+              background: geofenceNotice
+                ? 'rgba(15, 23, 42, 0.94)'
+                : geofenceZoneAlert?.alertLevel === 'danger'
+                ? 'rgba(220, 38, 38, 0.94)'
+                : 'rgba(37, 99, 235, 0.94)',
+              border: geofenceNotice
+                ? '1px solid rgba(0, 188, 212, 0.5)'
+                : '1px solid rgba(255, 255, 255, 0.2)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <span>{geofenceNotice || geofenceZoneAlert?.alertMessage}</span>
+            <button
+              type="button"
+              onClick={() => { setGeofenceNotice(null); setGeofenceZoneAlert(null) }}
+              style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', flexShrink: 0 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         <MapContainer
           center={PARK_CENTER}
           zoom={PARK_ZOOM}
-          minZoom={12}
+          minZoom={14}
           maxZoom={19}
           maxBounds={NDNP_GEOFENCE_BOUNDS}
           maxBoundsViscosity={1.0}
@@ -1199,7 +1288,22 @@ export default function MapView(props: MapViewProps = {}) {
           <ZoomControl position="bottomright" />
           <CoordTracker onCoords={(lat, lng) => setCoords([lat, lng])} />
           <MapFlyController target={flyTarget} />
-          <MapGeofenceController bounds={NDNP_GEOFENCE_BOUNDS} />
+          <MapGeofenceController
+            bounds={NDNP_GEOFENCE_BOUNDS}
+            onMapClick={(lat, lng) => {
+              const zone = evaluateGeofence([lat, lng])
+              if (zone) {
+                setGeofenceNotice(null)
+                setGeofenceZoneAlert(zone)
+              } else if (!isWithinStatutoryBoundary([lat, lng])) {
+                setGeofenceZoneAlert(null)
+                setGeofenceNotice('⚠️ Outside NDNP Statutory Park Boundary — map and operations remain geofenced to the included park area.')
+              } else {
+                setGeofenceZoneAlert(null)
+                setGeofenceNotice(null)
+              }
+            }}
+          />
 
           {/* Basemap: Esri World Imagery (High-Resolution Satellite) + Reference Labels */}
           <TileLayer
@@ -1214,6 +1318,17 @@ export default function MapView(props: MapViewProps = {}) {
             url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
             opacity={0.7}
             maxZoom={19}
+          />
+
+          {/* ── Enforced Outer Geofence Exclusion Mask (outside NDNP Boundary) ── */}
+          <Polygon
+            positions={OUTER_GEOFENCE_MASK_COORDS}
+            pathOptions={{
+              stroke: false,
+              fillColor: '#020b14',
+              fillOpacity: 0.45,
+            }}
+            interactive={false}
           />
 
           {/* ── Statutory NDNP Park Boundary (Geofence Perimeter Layer) ── */}
@@ -1298,13 +1413,13 @@ export default function MapView(props: MapViewProps = {}) {
                 <GeoJSON
                   key={`gis-nonpoint-${layer.id}-${layer.name}-${layer.color}-${layer.opacity}`}
                   data={nonPointGeojson}
-                  style={{
+                  style={() => ({
                     color:       layer.color,
                     fillColor:   layer.color,
                     weight:      2,
                     opacity:     0.9,
                     fillOpacity: layer.opacity,
-                  }}
+                  })}
                   onEachFeature={(feature, leafletLayer) => {
                     if (feature.properties) {
                       const glyph = getLayerGlyph(layer.name)
@@ -1376,13 +1491,30 @@ export default function MapView(props: MapViewProps = {}) {
           />
         </MapContainer>
 
-        {/* ── Coordinate bar ── */}
-        {coords && (
-          <div className="hidden sm:flex gap-3 tabular-nums" style={{ position:'absolute', bottom:'10px', left:'10px', zIndex:1000, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'5px', padding:'4px 10px', fontFamily:'monospace', fontSize:'0.7rem', color:'var(--text)', boxShadow:'var(--card-shadow)', backdropFilter:'blur(4px)' }}>
-            <span>{coords[0].toFixed(5)}°N</span>
-            <span>{Math.abs(coords[1]).toFixed(5)}°W</span>
-          </div>
-        )}
+        {/* ── Coordinate & Geofence Status bar ── */}
+        {coords && (() => {
+          const cursorZone = evaluateGeofence(coords)
+          const insideBoundary = isWithinStatutoryBoundary(coords)
+          const statusLabel = cursorZone
+            ? cursorZone.status === 'RESTRICTED'
+              ? '⛔ Restricted Coral Zone'
+              : '⚓ Core Dockyard Hub'
+            : insideBoundary
+            ? '🛡️ Inside NDNP Geofence'
+            : '⚠️ Outside Park Perimeter'
+          const statusColor = cursorZone
+            ? cursorZone.strokeColor
+            : insideBoundary
+            ? '#10b981'
+            : '#f59e0b'
+          return (
+            <div className="hidden sm:flex items-center gap-3 tabular-nums" style={{ position:'absolute', bottom:'10px', left:'10px', zIndex:20, background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'5px', padding:'4px 10px', fontFamily:'monospace', fontSize:'0.7rem', color:'var(--text)', boxShadow:'var(--card-shadow)', backdropFilter:'blur(4px)' }}>
+              <span>{coords[0].toFixed(5)}°N</span>
+              <span>{Math.abs(coords[1]).toFixed(5)}°W</span>
+              <span style={{ color: statusColor, fontWeight: 700, fontFamily: 'system-ui, sans-serif' }}>{statusLabel}</span>
+            </div>
+          )
+        })()}
       </div>
 
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>

@@ -452,7 +452,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
         {activeTab === 'map' && (
           <div className="relative flex-1 w-full h-full flex flex-col min-h-[440px] sm:min-h-[560px] md:min-h-[600px]">
             <div
-              className="hidden md:flex items-center gap-2 absolute top-3 right-3 z-[1001] rounded-lg px-3 py-1.5 border border-[var(--border)] bg-[var(--surface)]"
+              className="hidden md:flex items-center gap-2 absolute top-3 right-3 z-[25] rounded-lg px-3 py-1.5 border border-[var(--border)] bg-[var(--surface)]"
               style={{ boxShadow: 'var(--card-shadow)' }}
             >
               <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>Citizen Mode:</span>

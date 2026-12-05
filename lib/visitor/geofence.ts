@@ -178,6 +178,42 @@ export function isPointInPolygon(point: [number, number], polygon: [number, numb
   return inside
 }
 
+export const NDNP_GEOFENCE_BOUNDS: [[number, number], [number, number]] = [
+  [16.9850, -61.7950],
+  [17.0350, -61.7350],
+]
+
+export const NDNP_STATUTORY_BOUNDARY_COORDS: [number, number][] = [
+  [17.0280, -61.7850],
+  [17.0320, -61.7600],
+  [17.0250, -61.7400],
+  [17.0000, -61.7380],
+  [16.9880, -61.7500],
+  [16.9880, -61.7800],
+  [17.0100, -61.7920],
+  [17.0280, -61.7850],
+]
+
+export function isWithinNdnParkBounds(coords: [number, number]): boolean {
+  const [lat, lng] = coords
+  return (
+    lat >= NDNP_GEOFENCE_BOUNDS[0][0] &&
+    lat <= NDNP_GEOFENCE_BOUNDS[1][0] &&
+    lng >= NDNP_GEOFENCE_BOUNDS[0][1] &&
+    lng <= NDNP_GEOFENCE_BOUNDS[1][1]
+  )
+}
+
+export function isWithinStatutoryBoundary(coords: [number, number]): boolean {
+  return isPointInPolygon(coords, NDNP_STATUTORY_BOUNDARY_COORDS)
+}
+
+export function clampToNdnParkBounds(coords: [number, number]): [number, number] {
+  const lat = Math.min(NDNP_GEOFENCE_BOUNDS[1][0], Math.max(NDNP_GEOFENCE_BOUNDS[0][0], coords[0]))
+  const lng = Math.min(NDNP_GEOFENCE_BOUNDS[1][1], Math.max(NDNP_GEOFENCE_BOUNDS[0][1], coords[1]))
+  return [lat, lng]
+}
+
 /**
  * Check which park zone a coordinate is inside
  */

@@ -293,6 +293,12 @@ html.default select {
   outline: none;
 }
 
+/* Keep Leaflet internal panes (200-1000) scoped inside isolated map containers */
+.leaflet-container {
+  z-index: 0 !important;
+  isolation: isolate !important;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    RESPONSIVE LAYOUT & MOBILE ERGONOMICS
    ═══════════════════════════════════════════════════════════════ */

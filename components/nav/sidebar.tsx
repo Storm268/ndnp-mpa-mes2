@@ -613,7 +613,7 @@ export function Sidebar({
     >
       {/* Desktop Persistent Sidebar */}
       <aside
-        className="hidden md:flex flex-col shrink-0 sticky top-0 h-screen w-[240px]"
+        className="hidden md:flex flex-col shrink-0 sticky top-0 h-screen w-[240px] z-[1200]"
         style={{ background: 'var(--surface)', borderRight: '1px solid var(--border)' }}
       >
         <SidebarContent
@@ -629,7 +629,7 @@ export function Sidebar({
       {/* Mobile Slide-Out Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden flex"
+          className="fixed inset-0 z-[1500] md:hidden flex"
           role="dialog"
           aria-modal="true"
           aria-label="Navigation Menu"
@@ -660,7 +660,7 @@ export function Sidebar({
       <main className="flex-1 flex flex-col min-w-0">
         {/* Top Operations Header Bar (48px mobile -> 52px desktop) */}
         <header
-          className="h-12 md:h-[52px] px-3 sm:px-5 md:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30"
+          className="h-12 md:h-[52px] px-3 sm:px-5 md:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-[1250]"
           style={{
             borderBottom: '1px solid var(--border)',
             background: 'var(--header-bg)',
@@ -720,13 +720,13 @@ export function Sidebar({
         </header>
 
         {/* Scrollable Content + bottom bar clearance on mobile */}
-        <div className="flex-1 pb-16 md:pb-0 min-w-0">{children}</div>
+        <div className="flex-1 pb-16 md:pb-0 min-w-0 relative z-0">{children}</div>
       </main>
 
       {/* Mobile Fixed Bottom Quick Bar (<768px) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[1300] pb-safe"
         style={{
           background: 'var(--header-bg)',
           backdropFilter: 'blur(12px)',
