@@ -129,21 +129,25 @@ export default function HeritageMarineGuidesDrawer({
         {onToggleCollapse && (
           <button
             onClick={onToggleCollapse}
-            aria-label={isCollapsed ? 'Expand panel' : 'Collapse panel'}
+            aria-label={isCollapsed ? 'Expand panel' : 'Close panel'}
             style={{
               background: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: '6px',
+              borderRadius: '8px',
+              minWidth: '36px',
+              minHeight: '36px',
               padding: '6px 8px',
               color: 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '4px',
               fontSize: '11px',
+              flexShrink: 0,
             }}
           >
-            {isCollapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {isCollapsed ? <ChevronUp size={15} /> : <X size={15} />}
           </button>
         )}
       </div>

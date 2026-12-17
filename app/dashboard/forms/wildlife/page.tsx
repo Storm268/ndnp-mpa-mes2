@@ -71,7 +71,7 @@ export default function WildlifeForm() {
             {SPECIES_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="form-grid-2">
           <Field label="Count (individuals)" required error={errors.count}>
             <input type="number" min="1" value={speciesCount} onChange={e => setSpeciesCount(e.target.value)} style={inputStyle} />
           </Field>

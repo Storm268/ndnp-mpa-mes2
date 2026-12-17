@@ -6,6 +6,7 @@ import {
   generatePatrolReport, generateWildlifeReport,
   generateHeritageReport, generateWaterQualityReport
 } from '@/lib/reports/pdf-generators'
+import { useDevice } from '@/lib/device'
 
 // ── Types & helpers ─────────────────────────────────────────────────────────────────
 function isoDate(d: Date) {
@@ -23,7 +24,7 @@ type ReportId = 'patrol' | 'wildlife' | 'heritage' | 'water_quality'
 
 const REPORTS: { id: ReportId; label: string; color: string; desc: string; svgPath: string }[] = [
   { id: 'patrol',       label: 'Patrol Operations',     color: '#4fb3e8', desc: 'Patrol logs, violations, fuel usage, duty hours by ranger',  svgPath: 'M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z' },
-  { id: 'wildlife',     label: 'Wildlife & CS Reports', color: '#22c55e', desc: 'Citizen science sightings, incidents, species breakdown',       svgPath: 'M2 12a10 10 0 1 0 20 0A10 10 0 0 0 2 12z' },
+  { id: 'wildlife',     label: 'Wildlife & Park Incidents', color: '#22c55e', desc: 'Wildlife sightings, Park Incidents, species & severity breakdown', svgPath: 'M2 12a10 10 0 1 0 20 0A10 10 0 0 0 2 12z' },
   { id: 'heritage',     label: 'Heritage Inspections',  color: '#f59e0b', desc: 'Site condition ratings, assessment history, maintenance queue', svgPath: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' },
   { id: 'water_quality',label: 'Water Quality',         color: '#0891b2', desc: 'pH, DO, temperature, compliance status by station',           svgPath: 'M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z' },
 ]
@@ -41,6 +42,7 @@ function StatCard({ val, label, color, sub }: { val: string | number; label: str
 
 // ── Main page ──────────────────────────────────────────────────────────────────────────────
 export default function ReportsPage() {
+  const { isPhone } = useDevice()
   const now    = new Date()
   const ago30  = new Date(now); ago30.setDate(ago30.getDate() - 30)
 
@@ -125,8 +127,8 @@ export default function ReportsPage() {
           .gte('created_at', startIso).lte('created_at', endIso)
           .order('created_at', { ascending: false })
         doc = generateWildlifeReport((data ?? []) as Record<string,unknown>[], range)
-        doc.save(`NDNP-Wildlife-Report-${startDate}-${endDate}.pdf`)
-        await audit.reportDownloaded('Wildlife & CS Reports', range)
+        doc.save(`NDNP-Wildlife-Park-Incidents-${startDate}-${endDate}.pdf`)
+        await audit.reportDownloaded('Wildlife & Park Incidents', range)
 
       } else if (reportId === 'heritage') {
         const [assResult, sitesResult, maintResult] = await Promise.all([
@@ -170,37 +172,37 @@ export default function ReportsPage() {
     ? `${((stats.wqPass / stats.wqReadings) * 100).toFixed(0)}%`
     : '—'
 
-  const S = { padding: '9px 12px', minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', fontSize: '0.875rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const }
+  const S = { ...{ padding: '9px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', fontSize: '0.875rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const } }
 
   return (
-    <div className="app-page tabular-nums" style={{ maxWidth: '1100px' }}>
+    <div className="app-page" style={{ maxWidth: '1100px' }}>
 
       {/* Header */}
       <div style={{ marginBottom: '22px' }}>
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mb-1" style={{ color: 'var(--text)' }}>Reports & Analytics</h1>
+        <h1 style={{ fontSize: isPhone ? '1.25rem' : '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>Reports & Analytics</h1>
         <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>FR-DOC-02 · Generate downloadable PDF reports · Date-filtered aggregated statistics</p>
       </div>
 
       {/* Date filter row */}
-      <div className="card p-4 sm:px-5 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
-          <div className="flex items-center gap-2">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" strokeWidth="2" className="shrink-0"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <label className="w-10 shrink-0" style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>From</label>
+      <div className="card" style={{ padding: isPhone ? '14px 16px' : '16px 20px', marginBottom: '20px', display: 'flex', alignItems: isPhone ? 'stretch' : 'center', flexDirection: isPhone ? 'column' : 'row', gap: '14px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, flexWrap: 'wrap' }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" strokeWidth="2" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: isPhone ? '1 1 100%' : '0 1 auto' }}>
+            <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: isPhone ? '38px' : undefined }}>From</label>
             <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
-              className="flex-1 min-w-0" style={{ ...S, padding: '7px 10px' }} />
+              style={{ ...S, padding: '7px 10px', width: isPhone ? '100%' : '150px', flex: isPhone ? 1 : undefined }} />
           </div>
-          <div className="flex items-center gap-2">
-            <label className="w-10 shrink-0 sm:w-auto" style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>To</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: isPhone ? '1 1 100%' : '0 1 auto' }}>
+            <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', minWidth: isPhone ? '38px' : undefined }}>To</label>
             <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
-              className="flex-1 min-w-0" style={{ ...S, padding: '7px 10px' }} />
+              style={{ ...S, padding: '7px 10px', width: isPhone ? '100%' : '150px', flex: isPhone ? 1 : undefined }} />
           </div>
         </div>
-        <div className="flex gap-1.5 flex-wrap">
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {PRESETS.map(p => (
             <button key={p.days} onClick={() => applyPreset(p.days)}
-              className="min-h-[38px] px-2.5 rounded-[5px] cursor-pointer text-xs font-medium transition-all"
-              style={{ background: 'var(--surface2)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}
+              className="touch-btn"
+              style={{ padding: '6px 10px', flex: isPhone ? '1 1 calc(50% - 4px)' : undefined, background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '5px', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)', transition: 'all 150ms' }}
               onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(13,148,136,0.5)', e.currentTarget.style.color = 'var(--teal)')}
               onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)', e.currentTarget.style.color = 'var(--text-muted)')}
             >{p.label}</button>
@@ -210,13 +212,13 @@ export default function ReportsPage() {
 
       {/* Aggregated stats */}
       <div style={{ marginBottom: '8px', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Statistics for selected period {loading && '— loading…'}</div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 mb-6" style={{ opacity: loading ? 0.5 : 1, transition: 'opacity 300ms' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isPhone ? 'repeat(2, 1fr)' : 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px', marginBottom: '24px', opacity: loading ? 0.5 : 1, transition: 'opacity 300ms' }}>
         <StatCard val={stats?.patrols       ?? '—'} label="Patrols"        color="#4fb3e8" sub="in period" />
         <StatCard val={stats?.violations    ?? '—'} label="Violations"     color="#ef4444" sub="cited" />
         <StatCard val={stats?.activePatrols ?? '—'} label="Active Now"     color="#22c55e" sub="in the field" />
         <StatCard val={stats ? `${stats.fuelTotal}L` : '—'} label="Fuel Used" color="#f59e0b" sub="boat patrols" />
-        <StatCard val={stats?.wildlife      ?? '—'} label="Sightings"      color="#22c55e" sub="wildlife CS" />
-        <StatCard val={stats?.incidents     ?? '—'} label="CS Incidents"   color="#ef4444" sub="env incidents" />
+        <StatCard val={stats?.wildlife      ?? '—'} label="Sightings"      color="#22c55e" sub="wildlife sightings" />
+        <StatCard val={stats?.incidents     ?? '—'} label="Park Incidents" color="#ef4444" sub="marine · land · heritage" />
         <StatCard val={stats?.highSev       ?? '—'} label="High-Severity"  color="#dc2626" sub="sev 4–5" />
         <StatCard val={stats?.criticalSites ?? '—'} label="Critical Sites"  color="#f97316" sub="heritage 1–2/5" />
         <StatCard val={stats?.assessments   ?? '—'} label="Assessments"    color="#f59e0b" sub="heritage" />
@@ -227,11 +229,10 @@ export default function ReportsPage() {
 
       {/* Report generator */}
       <div style={{ marginBottom: '8px', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Generate PDF Report</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '10px', marginBottom: '20px' }}>
         {REPORTS.map(r => (
           <button key={r.id} onClick={() => setReportId(r.id)}
-            className="min-h-[88px] rounded-[10px] p-3.5 sm:p-4 cursor-pointer text-left transition-all"
-            style={{ background: reportId === r.id ? `${r.color}14` : 'var(--surface)', border: `1px solid ${reportId === r.id ? `${r.color}50` : 'var(--border)'}`, borderLeft: reportId === r.id ? `3px solid ${r.color}` : `3px solid transparent` }}
+            style={{ background: reportId === r.id ? `${r.color}14` : 'var(--surface)', border: `1px solid ${reportId === r.id ? `${r.color}50` : 'var(--border)'}`, borderRadius: '10px', padding: '14px 16px', cursor: 'pointer', textAlign: 'left', transition: 'all 150ms', borderLeft: reportId === r.id ? `3px solid ${r.color}` : `3px solid transparent` }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '6px' }}>
               <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: `${r.color}18`, border: `1px solid ${r.color}30`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -245,7 +246,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Generate button + info */}
-      <div className="card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
+      <div className="card" style={{ padding: isPhone ? '16px' : '20px 24px', display: 'flex', alignItems: isPhone ? 'stretch' : 'center', flexDirection: isPhone ? 'column' : 'row', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '5px' }}>
             <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: selectedReport.color, flexShrink: 0 }} />
@@ -259,12 +260,12 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 w-full sm:w-auto sm:items-end">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: isPhone ? 'stretch' : 'flex-end' }}>
           <button onClick={generateAndDownload} disabled={generating}
-            className="w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold text-white transition-colors"
-            style={{ background: generating ? 'rgba(13,148,136,0.4)' : 'var(--teal)', border: 'none', cursor: generating ? 'not-allowed' : 'pointer' }}
-            onMouseEnter={e => !generating && ((e.currentTarget as HTMLButtonElement).style.background = 'var(--teal-light)')}
-            onMouseLeave={e => !generating && ((e.currentTarget as HTMLButtonElement).style.background = 'var(--teal)')}
+            className="touch-btn"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px', padding: '12px 24px', width: isPhone ? '100%' : undefined, background: generating ? 'rgba(13,148,136,0.4)' : 'var(--teal)', color: '#fff', border: 'none', borderRadius: '8px', cursor: generating ? 'not-allowed' : 'pointer', fontSize: '0.875rem', fontWeight: 700, transition: 'background 150ms' }}
+            onMouseEnter={e => !generating && ((e.target as HTMLButtonElement).style.background = 'var(--teal-light)')}
+            onMouseLeave={e => !generating && ((e.target as HTMLButtonElement).style.background = 'var(--teal)')}
           >
             {generating ? (
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
@@ -273,12 +274,12 @@ export default function ReportsPage() {
             )}
             {generating ? 'Building PDF…' : 'Download PDF'}
           </button>
-          <div className="text-[11px] sm:text-right" style={{ color: 'var(--text-muted)' }}>Generates instantly in your browser · No server required</div>
+          <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textAlign: isPhone ? 'center' : 'right' }}>Generates instantly in your browser · No server required</div>
         </div>
       </div>
 
       {/* PDF preview note */}
-      <div style={{ marginTop: '14px', background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.15)', borderRadius: '8px', padding: '12px 16px', fontSize: '0.76rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+      <div style={{ marginTop: '14px', background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.15)', borderRadius: '8px', padding: '12px 16px', fontSize: '0.76rem', color: '#7fb3d8', lineHeight: 1.6 }}>
         <b style={{ color: '#60a5fa' }}>PDF contents:</b> Each report includes an NDNP MPA-MES branded header, period details, aggregated statistics summary table, and a full data table with all records from the selected period. Pages are auto-numbered with a footer showing the generation timestamp and confidentiality notice.
       </div>
 

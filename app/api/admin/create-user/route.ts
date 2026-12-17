@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
+import { isValidUserRole, toDatabaseRole } from '@/lib/supabase/client'
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,23 +34,28 @@ export async function POST(request: NextRequest) {
     if (!email || !password || !role) {
       return NextResponse.json({ error: 'email, password, and role are required' }, { status: 400 })
     }
+    if (!isValidUserRole(role)) {
+      return NextResponse.json({ error: 'Invalid role selected' }, { status: 400 })
+    }
 
+    const dbRole = toDatabaseRole(role)
     const { data, error } = await adminClient.auth.admin.createUser({
       email,
       password,
       email_confirm: true, // Auto-confirm email for staff accounts
       user_metadata: { full_name, role, phone },
+      app_metadata: role === 'harbour_master' ? { app_role: 'harbour_master' } : undefined,
     })
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
 
-    // Upsert profile with role
+    // Upsert profile with valid Postgres enum role (park_manager for Harbour Master)
     const { error: profileError } = await adminClient.from('profiles').upsert({
       id: data.user.id,
       email,
       full_name: full_name || null,
       phone: phone || null,
-      role,
+      role: dbRole,
       is_active: true,
     })
 
@@ -69,6 +75,7 @@ export async function POST(request: NextRequest) {
         after_value: {
           email,
           role,
+          db_role: dbRole,
           full_name: full_name || null,
           description: `Created user ${email} (${role})`,
         },

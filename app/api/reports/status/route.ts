@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
-import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
+import { createClient as createSupabaseAdmin, type SupabaseClient } from '@supabase/supabase-js'
+import { getIncidentTypeLabel, resolveIncidentCategory } from '@/lib/incidents/categories'
+import {
+  isSchemaConstraintOrMissingColumnError,
+  loadPublicFeedbackMap,
+  mapCitizenReportStatus,
+  mergeReportWithPublicFeedback,
+  type PublicFeedbackRecord,
+} from '@/lib/incidents/public-feedback'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -12,14 +20,20 @@ interface RawReportRow {
   species_type: string | null
   severity: number | null
   description: string | null
+  photo_urls?: string[] | null
   gps_lat: number | null
   gps_lng: number | null
   validation_status: string | null
-  validator_notes: string | null
+  public_resolution_note?: string | null
   validated_at: string | null
   is_offline_sync: boolean | null
   created_at: string
 }
+
+const BASE_SELECT_COLS =
+  'id, reporter_id, report_type, incident_type, species_type, severity, description, photo_urls, gps_lat, gps_lng, validation_status, validated_at, is_offline_sync, created_at'
+
+const EXTENDED_SELECT_COLS = `${BASE_SELECT_COLS}, public_resolution_note`
 
 function extractReferenceId(description: string | null): string | null {
   if (!description) return null
@@ -54,28 +68,58 @@ function sanitizeDescription(description: string | null, isOwner: boolean): stri
     .trim()
 }
 
+async function safeSelectReports(
+  db: SupabaseClient,
+  runQuery: (cols: string) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>
+): Promise<RawReportRow[]> {
+  const res = await runQuery(EXTENDED_SELECT_COLS)
+  if (!res.error) {
+    if (Array.isArray(res.data)) return res.data as RawReportRow[]
+    return res.data ? [res.data as RawReportRow] : []
+  }
+  if (isSchemaConstraintOrMissingColumnError(res.error)) {
+    const fallbackRes = await runQuery(BASE_SELECT_COLS)
+    if (!fallbackRes.error) {
+      if (Array.isArray(fallbackRes.data)) return fallbackRes.data as RawReportRow[]
+      return fallbackRes.data ? [fallbackRes.data as RawReportRow] : []
+    }
+  }
+  return []
+}
+
 function formatReport(
   row: RawReportRow,
   currentUserId: string | null,
+  sidecar?: PublicFeedbackRecord,
   resolvedAlertInfo?: { resolved_at?: string }
 ) {
   const isOwner = Boolean(currentUserId && row.reporter_id === currentUserId)
-  const rawStatus = row.validation_status || 'pending'
-  const effectiveStatus =
-    rawStatus !== 'rejected' && resolvedAlertInfo?.resolved_at
-      ? 'resolved'
-      : rawStatus
+  const merged = mergeReportWithPublicFeedback(row, sidecar)
+  const citizenStatus = mapCitizenReportStatus(
+    merged.validation_status,
+    merged.public_resolution_note,
+    Boolean(resolvedAlertInfo?.resolved_at)
+  )
+  const incidentCategory =
+    row.report_type === 'environmental_incident'
+      ? resolveIncidentCategory(row.incident_type, row.description)
+      : null
+
   return {
     id: row.id,
     reference_id: extractReferenceId(row.description),
     title: extractTitle(row),
     report_type: row.report_type,
+    incident_category: incidentCategory,
     incident_type: row.incident_type,
+    incident_type_label: row.incident_type ? getIncidentTypeLabel(row.incident_type) : null,
     species_type: row.species_type,
     severity: row.severity ?? 2,
-    status: effectiveStatus,
-    validator_notes: row.validator_notes ?? null,
-    validated_at: row.validated_at ?? resolvedAlertInfo?.resolved_at ?? null,
+    status: citizenStatus.status,
+    status_label: citizenStatus.label,
+    public_resolution_note: merged.public_resolution_note ?? null,
+    validated_at: merged.validated_at ?? resolvedAlertInfo?.resolved_at ?? null,
+    photo_urls: Array.isArray(row.photo_urls) ? row.photo_urls : [],
     gps_lat: row.gps_lat,
     gps_lng: row.gps_lng,
     is_offline_sync: Boolean(row.is_offline_sync),
@@ -114,9 +158,6 @@ export async function GET(request: NextRequest) {
     const refParam = searchParams.get('ref')?.trim()
     const idsParam = searchParams.get('ids')?.trim()
 
-    const selectCols =
-      'id, reporter_id, report_type, incident_type, species_type, severity, description, gps_lat, gps_lng, validation_status, validator_notes, validated_at, is_offline_sync, created_at'
-
     // 1. Single Reference ID or UUID lookup
     if (refParam) {
       const cleanedRef = refParam.replace(/[^a-zA-Z0-9-]/g, '')
@@ -130,33 +171,33 @@ export async function GET(request: NextRequest) {
       let matchedRow: RawReportRow | null = null
 
       if (UUID_REGEX.test(cleanedRef)) {
-        const { data } = await db
-          .from('citizen_science_reports')
-          .select(selectCols)
-          .eq('id', cleanedRef)
-          .maybeSingle()
-        matchedRow = (data as RawReportRow | null) ?? null
+        const rows = await safeSelectReports(db, async (cols) =>
+          db.from('citizen_science_reports').select(cols).eq('id', cleanedRef).maybeSingle()
+        )
+        matchedRow = rows[0] ?? null
       } else {
-        const { data } = await db
-          .from('citizen_science_reports')
-          .select(selectCols)
-          .ilike('description', `%Reference: ${cleanedRef}%`)
-          .order('created_at', { ascending: false })
-          .limit(1)
-
-        if (data && data.length > 0) {
-          matchedRow = data[0] as RawReportRow
-        } else {
-          // Also check legacy "Ref ID:" tag
-          const { data: legacyData } = await db
+        const rows = await safeSelectReports(db, async (cols) =>
+          db
             .from('citizen_science_reports')
-            .select(selectCols)
-            .ilike('description', `%Ref ID: ${cleanedRef}%`)
+            .select(cols)
+            .ilike('description', `%Reference: ${cleanedRef}%`)
             .order('created_at', { ascending: false })
             .limit(1)
-          if (legacyData && legacyData.length > 0) {
-            matchedRow = legacyData[0] as RawReportRow
-          }
+        )
+
+        if (rows.length > 0) {
+          matchedRow = rows[0]
+        } else {
+          // Also check legacy "Ref ID:" tag
+          const legacyRows = await safeSelectReports(db, async (cols) =>
+            db
+              .from('citizen_science_reports')
+              .select(cols)
+              .ilike('description', `%Ref ID: ${cleanedRef}%`)
+              .order('created_at', { ascending: false })
+              .limit(1)
+          )
+          matchedRow = legacyRows[0] ?? null
         }
       }
 
@@ -167,13 +208,17 @@ export async function GET(request: NextRequest) {
         )
       }
 
+      const [feedbackMap, linkedAlertsRes] = await Promise.all([
+        loadPublicFeedbackMap(db, [matchedRow.id]),
+        db
+          .from('alerts')
+          .select('recipients')
+          .eq('related_table', 'citizen_science_reports')
+          .eq('related_record_id', matchedRow.id),
+      ])
+
       let resolvedInfo: { resolved_at?: string } | undefined
-      const { data: linkedAlerts } = await db
-        .from('alerts')
-        .select('recipients')
-        .eq('related_table', 'citizen_science_reports')
-        .eq('related_record_id', matchedRow.id)
-      for (const al of linkedAlerts ?? []) {
+      for (const al of linkedAlertsRes.data ?? []) {
         const rec = al.recipients as Record<string, unknown> | null
         if (rec && typeof rec.resolved_at === 'string') {
           resolvedInfo = { resolved_at: rec.resolved_at }
@@ -182,7 +227,12 @@ export async function GET(request: NextRequest) {
       }
 
       return NextResponse.json({
-        report: formatReport(matchedRow, user?.id ?? null, resolvedInfo),
+        report: formatReport(
+          matchedRow,
+          user?.id ?? null,
+          feedbackMap.get(matchedRow.id),
+          resolvedInfo
+        ),
       })
     }
 
@@ -190,14 +240,16 @@ export async function GET(request: NextRequest) {
     const resultsMap = new Map<string, RawReportRow>()
 
     if (user) {
-      const { data: userReports } = await db
-        .from('citizen_science_reports')
-        .select(selectCols)
-        .eq('reporter_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(100)
+      const userReports = await safeSelectReports(db, async (cols) =>
+        db
+          .from('citizen_science_reports')
+          .select(cols)
+          .eq('reporter_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(100)
+      )
 
-      for (const row of (userReports ?? []) as RawReportRow[]) {
+      for (const row of userReports) {
         resultsMap.set(row.id, row)
       }
     }
@@ -210,13 +262,15 @@ export async function GET(request: NextRequest) {
         .slice(0, 50)
 
       if (validIds.length > 0) {
-        const { data: idReports } = await db
-          .from('citizen_science_reports')
-          .select(selectCols)
-          .in('id', validIds)
-          .order('created_at', { ascending: false })
+        const idReports = await safeSelectReports(db, async (cols) =>
+          db
+            .from('citizen_science_reports')
+            .select(cols)
+            .in('id', validIds)
+            .order('created_at', { ascending: false })
+        )
 
-        for (const row of (idReports ?? []) as RawReportRow[]) {
+        for (const row of idReports) {
           if (!resultsMap.has(row.id)) {
             resultsMap.set(row.id, row)
           }
@@ -226,27 +280,39 @@ export async function GET(request: NextRequest) {
 
     const reportIds = Array.from(resultsMap.keys())
     const resolvedByReportId = new Map<string, { resolved_at?: string }>()
-    if (reportIds.length > 0) {
-      const { data: linkedAlerts } = await db
-        .from('alerts')
-        .select('related_record_id, recipients')
-        .eq('related_table', 'citizen_science_reports')
-        .in('related_record_id', reportIds)
-      for (const al of linkedAlerts ?? []) {
-        const rec = al.recipients as Record<string, unknown> | null
-        if (
-          typeof al.related_record_id === 'string' &&
-          rec &&
-          typeof rec.resolved_at === 'string'
-        ) {
-          resolvedByReportId.set(al.related_record_id, { resolved_at: rec.resolved_at })
-        }
+    const [feedbackMap, linkedAlertsRes] =
+      reportIds.length > 0
+        ? await Promise.all([
+            loadPublicFeedbackMap(db, reportIds),
+            db
+              .from('alerts')
+              .select('related_record_id, recipients')
+              .eq('related_table', 'citizen_science_reports')
+              .in('related_record_id', reportIds),
+          ])
+        : [new Map<string, PublicFeedbackRecord>(), { data: [] }]
+
+    for (const al of linkedAlertsRes.data ?? []) {
+      const rec = al.recipients as Record<string, unknown> | null
+      if (
+        typeof al.related_record_id === 'string' &&
+        rec &&
+        typeof rec.resolved_at === 'string'
+      ) {
+        resolvedByReportId.set(al.related_record_id, { resolved_at: rec.resolved_at })
       }
     }
 
     const merged = Array.from(resultsMap.values())
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .map((row) => formatReport(row, user?.id ?? null, resolvedByReportId.get(row.id)))
+      .map((row) =>
+        formatReport(
+          row,
+          user?.id ?? null,
+          feedbackMap.get(row.id),
+          resolvedByReportId.get(row.id)
+        )
+      )
 
     return NextResponse.json({ reports: merged })
   } catch (err) {

@@ -16,7 +16,7 @@ export const ACTION_LABELS: Record<string, string> = {
   password_change:     'Password Changed',
   permission_change:   'Role Changed',
   user_created:        'User Created',
-  validation_decision: 'CS Validation Decision',
+  validation_decision: 'Park Incident Validation',
   // Extended actions (stored as create/update + table_name)
   form_submit:         'Form Submission',
   alert_acknowledged:  'Alert Acknowledged',
@@ -26,14 +26,16 @@ export const ACTION_LABELS: Record<string, string> = {
 }
 
 export const TABLE_LABELS: Record<string, string> = {
-  coral_surveys:            'Coral Monitoring (FR-FORM-01)',
+  coral_surveys:            'Benthic Survey (FR-FORM-01)',
   fish_surveys:             'Fish Survey (FR-FORM-02)',
   heritage_assessments:     'Heritage Assessment (FR-FORM-03)',
   patrol_logs:              'Patrol Log (FR-FORM-04)',
   water_quality:            'Water Quality (FR-FORM-05)',
   visitor_surveys:          'Visitor Survey (FR-FORM-06)',
-  citizen_science_reports:  'Citizen Science (FR-FORM-07/08)',
+  citizen_science_reports:  'Park Incidents & Wildlife (FR-FORM-07/08)',
+  seagrass_surveys:         'Seagrass Survey (FR-FORM-09)',
   alerts:                   'Alerts',
+  notification_routing:     'Notification Routing',
   reports:                  'Reports',
   profiles:                 'User Profiles',
   audit_log:                'Audit Log',
@@ -133,7 +135,7 @@ export const audit = {
     logAction({ action: 'create', tableName, description, metadata: { event_type: 'data_export', ...metadata } }),
 
   csValidation: (reportId: string, decision: 'approved' | 'rejected', notes?: string) =>
-    logAction({ action: 'validation_decision', tableName: 'citizen_science_reports', recordId: reportId, description: `CS report ${decision}`, metadata: { decision, notes } }),
+    logAction({ action: 'validation_decision', tableName: 'citizen_science_reports', recordId: reportId, description: `Park Incident ${decision}`, metadata: { decision, notes } }),
 
   login: (method?: string) =>
     logAction({ action: 'login', tableName: 'profiles', description: `User logged in${method ? ` via ${method}` : ''}` }),

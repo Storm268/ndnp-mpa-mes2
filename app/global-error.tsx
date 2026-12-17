@@ -1,11 +1,11 @@
-'use client';
+'use client'
 
 export default function GlobalError({
   error,
   reset,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: Error & { digest?: string }
+  reset: () => void
 }) {
   return (
     <html lang="en">
@@ -16,8 +16,8 @@ export default function GlobalError({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#020b14',
-          color: '#e2e8f0',
+          backgroundColor: '#071524',
+          color: '#f1f5f9',
           fontFamily: 'system-ui, -apple-system, sans-serif',
           padding: '24px',
         }}
@@ -26,30 +26,31 @@ export default function GlobalError({
           style={{
             maxWidth: '420px',
             width: '100%',
+            backgroundColor: '#0d2035',
+            border: '1px solid #1a3a52',
+            borderRadius: '12px',
             padding: '28px',
-            borderRadius: '14px',
-            backgroundColor: '#0a1929',
-            border: '1px solid rgba(56, 189, 248, 0.2)',
             textAlign: 'center',
           }}
         >
-          <h2 style={{ margin: '0 0 10px', fontSize: '20px', fontWeight: 700 }}>
+          <h2 style={{ margin: '0 0 10px', fontSize: '1.2rem', fontWeight: 700 }}>
             Something went wrong
           </h2>
-          <p style={{ margin: '0 0 20px', fontSize: '14px', color: '#94a3b8' }}>
-            {error?.message || 'An unexpected error occurred while loading the page.'}
+          <p style={{ margin: '0 0 20px', fontSize: '0.875rem', color: '#94a3b8', lineHeight: 1.5 }}>
+            {error.message || 'An unexpected application error occurred.'}
           </p>
           <button
             type="button"
             onClick={() => reset()}
             style={{
               padding: '10px 20px',
+              minHeight: '44px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: '#00bcd4',
-              color: '#020b14',
+              background: '#0d9488',
+              color: '#ffffff',
+              fontSize: '0.875rem',
               fontWeight: 700,
-              fontSize: '14px',
               cursor: 'pointer',
             }}
           >
@@ -58,5 +59,5 @@ export default function GlobalError({
         </div>
       </body>
     </html>
-  );
+  )
 }

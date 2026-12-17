@@ -2,8 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 
 function StatCard({ value, label, color = 'var(--teal)', sub }: { value: string | number; label: string; color?: string; sub?: string }) {
   return (
-    <div className="card" style={{ padding: '20px 22px' }}>
-      <div style={{ fontSize: '2.4rem', fontWeight: 800, color, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: '6px' }}>{value}</div>
+    <div className="card" style={{ padding: '18px 20px' }}>
+      <div className="stat-value tabular-nums" style={{ color, marginBottom: '6px' }}>{value}</div>
       <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)', marginBottom: sub ? '3px' : 0 }}>{label}</div>
       {sub && <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{sub}</div>}
     </div>
@@ -51,27 +51,27 @@ export default async function OperationalDashboard() {
   ])
 
   return (
-    <div className="app-page tabular-nums">
+    <div className="app-page" style={{ maxWidth: '1200px' }}>
       {/* Header */}
-      <div className="mb-6 md:mb-7">
-        <h1 className="text-xl sm:text-[1.4rem] font-extrabold text-[var(--text)] tracking-[-0.02em] mb-1">Operational Overview</h1>
-        <p className="text-xs sm:text-[0.8rem] text-[var(--text-muted)]">FR-DASH-01 · Real-time park operations summary</p>
+      <div style={{ marginBottom: '24px' }}>
+        <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: '4px' }}>Operational Overview</h1>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>FR-DASH-01 · Operational overview &amp; latest field records</p>
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
         <StatCard value={activePatrols ?? 0} label="Active Patrols" color="var(--sky)" sub="Field units deployed" />
         <StatCard value={openMaintenance ?? 0} label="Open Maintenance" color="var(--amber)" sub="Items requiring action" />
         <StatCard value={visitorCount ?? 0} label="Visitors Today" color="var(--purple)" sub="Survey responses (24h)" />
-        <StatCard value={pendingCS ?? 0} label="Pending Validation" color="var(--teal)" sub="Citizen science reports" />
+        <StatCard value={pendingCS ?? 0} label="Pending Validation" color="var(--teal)" sub="Park Incidents & sightings" />
         <StatCard value={stations?.length ?? 0} label="Active Stations" color="var(--green)" sub="Monitoring network" />
       </div>
 
       {/* Water Quality Status */}
-      <SectionHeader title="Water Quality Stations" live />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+      <SectionHeader title="Water Quality Stations — Latest Samples" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '10px' }}>
         {(wqRecent ?? []).length === 0 ? (
-          <div className="card p-4 text-[var(--text-muted)] text-[0.82rem]">No water quality data recorded yet. Submit FR-FORM-05 from the field.</div>
+          <div className="card" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No water quality data recorded yet. Submit FR-FORM-05 from the field.</div>
         ) : wqRecent?.map((r: Record<string, unknown>, i: number) => {
           const ms = r.monitoring_stations as Record<string, string> | null
           const status = typeof r.compliance_status === 'string' ? WQ_STATUS[r.compliance_status] ?? { label: r.compliance_status, color: 'var(--text-muted)' } : { label: 'Unset', color: 'var(--text-muted)' }
@@ -104,30 +104,7 @@ export default async function OperationalDashboard() {
 
       {/* Monitoring Stations */}
       <SectionHeader title="Monitoring Network" />
-
-      {/* Mobile stacked cards */}
-      <div className="md:hidden flex flex-col gap-2.5">
-        {(stations ?? []).map((s: Record<string, unknown>) => (
-          <div key={String(s.id)} className="card p-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span style={{ fontWeight: 700, color: 'var(--sky)', fontSize: '0.78rem' }}>{String(s.station_code)}</span>
-                <span style={{ fontSize: '0.62rem', fontWeight: 600, color: 'var(--teal)', background: 'rgba(13,148,136,0.1)', border: '1px solid rgba(13,148,136,0.2)', borderRadius: '3px', padding: '1px 6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                  {String(s.station_type).replace('_', ' ')}
-                </span>
-              </div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text)' }}>{String(s.name)}</div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--green)', display: 'inline-block' }} />
-              <span style={{ fontSize: '0.72rem', color: 'var(--green)', fontWeight: 600 }}>Active</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Desktop table */}
-      <div className="hidden md:block card" style={{ overflow: 'hidden' }}>
+      <div className="card responsive-table-desktop" style={{ overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -154,6 +131,27 @@ export default async function OperationalDashboard() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Monitoring Stations (Mobile stacked cards) */}
+      <div className="responsive-cards-mobile">
+        {(stations ?? []).length === 0 ? (
+          <div className="card" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No active stations configured.</div>
+        ) : (stations ?? []).map((s: Record<string, unknown>) => (
+          <div key={String(s.id)} className="card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--sky)', letterSpacing: '0.04em' }}>{String(s.station_code)}</div>
+              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', marginTop: '2px' }}>{String(s.name)}</div>
+              <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '0.62rem', fontWeight: 600, color: 'var(--teal)', background: 'rgba(13,148,136,0.1)', border: '1px solid rgba(13,148,136,0.2)', borderRadius: '3px', padding: '2px 6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                {String(s.station_type).replace('_', ' ')}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--green)', display: 'inline-block' }} />
+              <span style={{ fontSize: '0.72rem', color: 'var(--green)', fontWeight: 700 }}>Active</span>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )

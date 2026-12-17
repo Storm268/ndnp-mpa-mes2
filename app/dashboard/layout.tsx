@@ -1,12 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
-import { Sidebar } from '@/components/nav/sidebar'
-import type { UserRole } from '@/lib/supabase/client'
+import { DashboardShell } from '@/components/nav/DashboardShell'
+import { resolveEffectiveRole, type UserRole } from '@/lib/supabase/client'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   let role: UserRole = 'citizen'
   let fullName: string | null = null
@@ -18,13 +20,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .eq('id', user.id)
       .single()
 
-    role = (profile?.role as UserRole) ?? 'citizen'
+    role = resolveEffectiveRole(profile?.role, user.app_metadata)
     fullName = profile?.full_name ?? user.email ?? null
   }
 
   return (
-    <Sidebar role={role} fullName={fullName} isAuthenticated={Boolean(user)}>
+    <DashboardShell role={role} fullName={fullName}>
       {children}
-    </Sidebar>
+    </DashboardShell>
   )
 }

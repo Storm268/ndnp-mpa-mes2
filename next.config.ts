@@ -1,15 +1,26 @@
 import type { NextConfig } from "next";
 
-// NEXT_PUBLIC_ vars baked at build time for production Vercel deployments
+// NEXT_PUBLIC_ vars baked at build time for production deployments
 const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
-  typescript: {
-    ignoreBuildErrors: true,
+  images: {
+    unoptimized: true,
   },
   experimental: {
-    optimizePackageImports: ["lucide-react", "recharts", "date-fns", "framer-motion"],
-    turbopackFileSystemCacheForBuild: true,
+    optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
+  },
+  outputFileTracingExcludes: {
+    "*": [
+      ".next/cache/**",
+      ".next/dev/**",
+      ".aistudio/**",
+      "public/assets/aistudio/**",
+      "node_modules/@swc/core-*/**",
+      "node_modules/esbuild/**",
+      "node_modules/typescript/**",
+      "node_modules/eslint/**",
+    ],
   },
   env: {
     NEXT_PUBLIC_SUPABASE_URL:

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
+import { isValidUserRole, resolveEffectiveRole, toDatabaseRole } from '@/lib/supabase/client'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,8 +33,17 @@ export async function GET() {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-    // Enrich last_login from Supabase Auth and include any auth users missing a profile row
-    const authUsersMap = new Map<string, { email?: string; last_sign_in_at?: string | null; created_at?: string; user_metadata?: Record<string, unknown> }>()
+    // Enrich last_login & app_metadata (for Harbour Master role resolution) from Supabase Auth
+    const authUsersMap = new Map<
+      string,
+      {
+        email?: string
+        last_sign_in_at?: string | null
+        created_at?: string
+        user_metadata?: Record<string, unknown>
+        app_metadata?: Record<string, unknown>
+      }
+    >()
     try {
       const { data: authData } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 })
       for (const au of authData?.users ?? []) {
@@ -46,11 +56,12 @@ export async function GET() {
     const profileIds = new Set((profiles ?? []).map(p => p.id))
     const users = (profiles ?? []).map(p => {
       const authUser = authUsersMap.get(p.id)
+      const effectiveRole = resolveEffectiveRole(p.role, authUser?.app_metadata)
       return {
         id: p.id,
         email: p.email ?? authUser?.email ?? '',
         full_name: p.full_name ?? null,
-        role: p.role,
+        role: effectiveRole,
         phone: p.phone ?? null,
         is_active: p.is_active ?? true,
         created_at: p.created_at,
@@ -61,11 +72,12 @@ export async function GET() {
     for (const [id, au] of authUsersMap.entries()) {
       if (!profileIds.has(id)) {
         const meta = au.user_metadata ?? {}
+        const rawRole = typeof meta.role === 'string' ? meta.role : 'citizen'
         users.push({
           id,
           email: au.email ?? '',
           full_name: typeof meta.full_name === 'string' ? meta.full_name : null,
-          role: typeof meta.role === 'string' ? meta.role : 'citizen',
+          role: resolveEffectiveRole(rawRole, au.app_metadata),
           phone: typeof meta.phone === 'string' ? meta.phone : null,
           is_active: true,
           created_at: au.created_at ?? new Date().toISOString(),
@@ -106,13 +118,20 @@ export async function PATCH(request: NextRequest) {
     }
 
     const { user_id, role, is_active } = await request.json()
-    if (!user_id) {
+    if (!user_id || typeof user_id !== 'string') {
       return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
     }
 
     const updates: Record<string, unknown> = {}
-    if (role !== undefined) updates.role = role
-    if (is_active !== undefined) updates.is_active = is_active
+    if (role !== undefined) {
+      if (!isValidUserRole(role)) {
+        return NextResponse.json({ error: 'Invalid role specified' }, { status: 400 })
+      }
+      updates.role = toDatabaseRole(role)
+    }
+    if (is_active !== undefined) {
+      updates.is_active = Boolean(is_active)
+    }
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No valid update fields provided' }, { status: 400 })
     }
@@ -126,6 +145,19 @@ export async function PATCH(request: NextRequest) {
     const { error } = await adminClient.from('profiles').update(updates).eq('id', user_id)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+    // Sync server-controlled app_metadata for Harbour Master identity (clears when changed to another role)
+    if (role !== undefined && isValidUserRole(role)) {
+      const { error: authMetaErr } = await adminClient.auth.admin.updateUserById(user_id, {
+        app_metadata: {
+          app_role: role === 'harbour_master' ? 'harbour_master' : null,
+        },
+      })
+      if (authMetaErr) {
+        console.error('Failed to sync app_metadata role:', authMetaErr)
+        return NextResponse.json({ error: 'Failed to update role metadata' }, { status: 500 })
+      }
+    }
+
     try {
       await adminClient.from('audit_log').insert({
         user_id: user.id,
@@ -137,6 +169,7 @@ export async function PATCH(request: NextRequest) {
         before_value: beforeProfile ? { role: beforeProfile.role, is_active: beforeProfile.is_active } : null,
         after_value: {
           ...updates,
+          effective_role: role ?? beforeProfile?.role,
           target_email: beforeProfile?.email ?? null,
           description: role !== undefined
             ? `Updated role to ${String(role)}`

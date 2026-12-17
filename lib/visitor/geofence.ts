@@ -178,40 +178,161 @@ export function isPointInPolygon(point: [number, number], polygon: [number, numb
   return inside
 }
 
+export const OUTER_WORLD_RING: [number, number][] = [
+  [-90, -180],
+  [-90, 180],
+  [90, 180],
+  [90, -180],
+]
+
+// Expanded NDNP Park & Coastal Marine Geofence covering Carlisle/Rendezvous Bay
+// through Falmouth Harbour, English Harbour, Indian Creek & Mamora Bay
 export const NDNP_GEOFENCE_BOUNDS: [[number, number], [number, number]] = [
-  [16.9850, -61.7950],
-  [17.0350, -61.7350],
+  [16.9760, -61.8500],
+  [17.0420, -61.7100],
 ]
 
 export const NDNP_STATUTORY_BOUNDARY_COORDS: [number, number][] = [
-  [17.0280, -61.7850],
-  [17.0320, -61.7600],
-  [17.0250, -61.7400],
-  [17.0000, -61.7380],
-  [16.9880, -61.7500],
-  [16.9880, -61.7800],
-  [17.0100, -61.7920],
-  [17.0280, -61.7850],
+  [17.0320, -61.8380],
+  [17.0360, -61.7850],
+  [17.0360, -61.7550],
+  [17.0300, -61.7220],
+  [16.9960, -61.7180],
+  [16.9820, -61.7450],
+  [16.9820, -61.8150],
+  [16.9920, -61.8420],
+  [17.0320, -61.8380],
 ]
 
-export function isWithinNdnParkBounds(coords: [number, number]): boolean {
-  const [lat, lng] = coords
+/**
+ * Verify a coordinate lies within the Antigua & Barbuda geographic region
+ * (filters out erroneous off-island placeholder coordinates).
+ */
+export function isInAntiguaRegion(lat: number, lng: number): boolean {
   return (
-    lat >= NDNP_GEOFENCE_BOUNDS[0][0] &&
-    lat <= NDNP_GEOFENCE_BOUNDS[1][0] &&
-    lng >= NDNP_GEOFENCE_BOUNDS[0][1] &&
-    lng <= NDNP_GEOFENCE_BOUNDS[1][1]
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= 16.80 &&
+    lat <= 17.75 &&
+    lng >= -62.10 &&
+    lng <= -61.55
   )
 }
 
-export function isWithinStatutoryBoundary(coords: [number, number]): boolean {
-  return isPointInPolygon(coords, NDNP_STATUTORY_BOUNDARY_COORDS)
+export function isWithinNdnParkBounds(
+  coords: [number, number],
+  bounds: [[number, number], [number, number]] = NDNP_GEOFENCE_BOUNDS
+): boolean {
+  const [lat, lng] = coords
+  return (
+    lat >= bounds[0][0] &&
+    lat <= bounds[1][0] &&
+    lng >= bounds[0][1] &&
+    lng <= bounds[1][1]
+  )
 }
 
-export function clampToNdnParkBounds(coords: [number, number]): [number, number] {
-  const lat = Math.min(NDNP_GEOFENCE_BOUNDS[1][0], Math.max(NDNP_GEOFENCE_BOUNDS[0][0], coords[0]))
-  const lng = Math.min(NDNP_GEOFENCE_BOUNDS[1][1], Math.max(NDNP_GEOFENCE_BOUNDS[0][1], coords[1]))
+export function isWithinStatutoryBoundary(
+  coords: [number, number],
+  polygon: [number, number][] = NDNP_STATUTORY_BOUNDARY_COORDS
+): boolean {
+  return isPointInPolygon(coords, polygon)
+}
+
+export function clampToNdnParkBounds(
+  coords: [number, number],
+  bounds: [[number, number], [number, number]] = NDNP_GEOFENCE_BOUNDS
+): [number, number] {
+  const lat = Math.min(bounds[1][0], Math.max(bounds[0][0], coords[0]))
+  const lng = Math.min(bounds[1][1], Math.max(bounds[0][1], coords[1]))
   return [lat, lng]
+}
+
+export interface ComputedGeofence {
+  polygon: [number, number][]
+  bounds: [[number, number], [number, number]]
+  minZoom: number
+}
+
+/**
+ * Compute a smooth convex geofence polygon + Leaflet maxBounds guaranteed to
+ * enclose the base NDNP statutory perimeter AND every provided Antigua marker
+ * with an outward safety buffer so no marker falls outside the boundary.
+ */
+export function buildMarkerInclusiveGeofence(
+  markerPoints: [number, number][]
+): ComputedGeofence {
+  const validMarkers = markerPoints.filter(([lat, lng]) => isInAntiguaRegion(lat, lng))
+
+  // Check if all valid markers already sit comfortably inside the base perimeter
+  const baseOpen = NDNP_STATUTORY_BOUNDARY_COORDS.slice(0, -1)
+  const BUFFER_LAT = 0.0075
+  const BUFFER_LNG = 0.0080
+
+  const allPoints: [number, number][] = [...baseOpen]
+
+  for (const [lat, lng] of validMarkers) {
+    // Add an 8-point buffered ring around every marker so even corner markers
+    // sit cleanly inside the resulting convex hull
+    for (let k = 0; k < 8; k++) {
+      const angle = (k * Math.PI) / 4
+      allPoints.push([
+        lat + Math.sin(angle) * BUFFER_LAT,
+        lng + Math.cos(angle) * BUFFER_LNG,
+      ])
+    }
+  }
+
+  // Andrew's monotone chain convex hull in (x=lng, y=lat) space
+  const sorted = [...allPoints].sort((a, b) => (a[1] !== b[1] ? a[1] - b[1] : a[0] - b[0]))
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1])
+
+  const lower: [number, number][] = []
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop()
+    }
+    lower.push(p)
+  }
+
+  const upper: [number, number][] = []
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i]
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop()
+    }
+    upper.push(p)
+  }
+
+  lower.pop()
+  upper.pop()
+  const hull = lower.concat(upper)
+  const polygon: [number, number][] =
+    hull.length >= 3 ? [...hull, hull[0]] : NDNP_STATUTORY_BOUNDARY_COORDS
+
+  let minLat = Infinity
+  let maxLat = -Infinity
+  let minLng = Infinity
+  let maxLng = -Infinity
+  for (const [lat, lng] of polygon) {
+    if (lat < minLat) minLat = lat
+    if (lat > maxLat) maxLat = lat
+    if (lng < minLng) minLng = lng
+    if (lng > maxLng) maxLng = lng
+  }
+
+  const PAD = 0.008
+  const bounds: [[number, number], [number, number]] = [
+    [minLat - PAD, minLng - PAD],
+    [maxLat + PAD, maxLng + PAD],
+  ]
+
+  const latSpan = maxLat - minLat
+  const lngSpan = maxLng - minLng
+  const minZoom = latSpan > 0.11 || lngSpan > 0.16 ? 11 : 12
+
+  return { polygon, bounds, minZoom }
 }
 
 /**

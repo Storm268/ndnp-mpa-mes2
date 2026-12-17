@@ -94,7 +94,7 @@ export default function PatrolForm() {
   return (
     <FormShell title="Patrol Log" subtitle="Record patrol activities, GPS positions, violations issued, and fuel usage" frId="FR-FORM-04" onSubmit={onSubmit} loading={loading} success={success} error={submitError}>
       <FieldGroup title="Patrol Type & Sector">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="form-grid-2">
           <Field label="Patrol Type" required error={errors.patrolType}>
             <select value={patrolType} onChange={e => setPatrolType(e.target.value)} style={selectStyle}>
               <option value="">Select type…</option>
@@ -109,7 +109,7 @@ export default function PatrolForm() {
           </Field>
         </div>
         {patrolType === 'boat' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="form-grid-2">
             <Field label="Vessel ID">
               <input value={vesselId} onChange={e => setVesselId(e.target.value)} style={inputStyle} placeholder="e.g. MPA-01" />
             </Field>
@@ -121,7 +121,7 @@ export default function PatrolForm() {
       </FieldGroup>
 
       <FieldGroup title="Patrol Times">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="form-grid-2">
           <Field label="Start Date & Time" required error={errors.startTime}>
             <input type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} style={inputStyle} />
           </Field>
@@ -144,7 +144,7 @@ export default function PatrolForm() {
       </FieldGroup>
 
       <FieldGroup title="Enforcement">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="form-grid-2">
           <Field label="Violations Issued" hint="Number of citation/violations">
             <input type="number" min="0" value={violations} onChange={e => setViolations(e.target.value)} style={inputStyle} />
           </Field>

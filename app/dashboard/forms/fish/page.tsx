@@ -4,198 +4,365 @@ import { createClient } from '@/lib/supabase/client'
 import { FormShell, FieldGroup, Field, inputStyle, selectStyle } from '@/components/forms/FormShell'
 import { GPSCapture } from '@/components/forms/GPSCapture'
 import { audit } from '@/lib/audit/log-action'
+import { buildFishSpeciesEntries, FISH_SURVEY_METRICS } from '@/lib/ecological/surveys'
 
-const CARIBBEAN_SPECIES = [
-  'Acanthurus bahianus','Acanthurus chirurgus','Acanthurus coeruleus','Aulostomus maculatus',
-  'Bodianus rufus','Cantherhines macrocerus','Cephalopholis cruentata','Cephalopholis fulva',
-  'Chaetodon capistratus','Chaetodon striatus','Chromis cyanea','Chromis multilineata',
-  'Epinephelus adscensionis','Epinephelus guttatus','Gramma loreto','Haemulon chrysargyreum',
-  'Haemulon flavolineatum','Haemulon plumieri','Halichoeres bivittatus','Hypoplectrus puella',
-  'Lutjanus apodus','Lutjanus griseus','Lutjanus synagris','Microspathodon chrysurus',
-  'Mycteroperca bonaci','Mycteroperca venenosa','Ocyurus chrysurus','Pomacanthus arcuatus',
-  'Pomacanthus paru','Scarus guacamaia','Scarus vetula','Sphyraena barracuda','Stegastes partitus',
-  'Thalassoma bifasciatum','Xanthichthys ringens','Other (specify in notes)',
-]
-
-const SIZE_CLASSES = ['<5cm','5-15cm','15-30cm','30-50cm','>50cm']
-
-interface SpeciesEntry { species: string; count: string; size_class: string }
-
-export default function FishForm() {
-  const [stations, setStations] = useState<{id: string; station_code: string; name: string}[]>([])
-  const [station_id, setStationId] = useState('')
-  const [entries, setEntries] = useState<SpeciesEntry[]>([{ species: '', count: '', size_class: '5-15cm' }])
-  const [gpsLat, setGpsLat] = useState(''); const [gpsLng, setGpsLng] = useState('')
-  const [transectLen, setTransectLen] = useState(''); const [transectW, setTransectW] = useState('')
-  const [depth, setDepth] = useState(''); const [notes, setNotes] = useState('')
+export default function FishSurveyForm() {
+  const [stations, setStations] = useState<{ id: string; station_code: string; name: string }[]>([])
+  const [stationId, setStationId] = useState('')
+  const [surveyDate, setSurveyDate] = useState(new Date().toISOString().split('T')[0])
+  const [parrotfishBiomass, setParrotfishBiomass] = useState('')
+  const [snappers, setSnappers] = useState('0')
+  const [groupers, setGroupers] = useState('0')
+  const [doctorfish, setDoctorfish] = useState('0')
+  const [urchins, setUrchins] = useState('0')
+  const [gpsLat, setGpsLat] = useState('')
+  const [gpsLng, setGpsLng] = useState('')
+  const [transectLen, setTransectLen] = useState('25')
+  const [transectW, setTransectW] = useState('4')
+  const [depth, setDepth] = useState('')
+  const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [submitError, setSubmitError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [success, setSuccess] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   useEffect(() => {
-    createClient().from('monitoring_stations').select('id, station_code, name').in('station_type', ['fish','multi']).eq('is_active', true).order('station_code')
+    createClient()
+      .from('monitoring_stations')
+      .select('id, station_code, name')
+      .in('station_type', ['fish', 'coral', 'multi'])
+      .eq('is_active', true)
+      .order('station_code')
       .then(({ data }) => setStations(data ?? []))
   }, [])
 
-  function addEntry() { setEntries(p => [...p, { species: '', count: '', size_class: '5-15cm' }]) }
-  function removeEntry(i: number) { setEntries(p => p.filter((_, idx) => idx !== i)) }
-  function updateEntry(i: number, k: keyof SpeciesEntry, v: string) {
-    setEntries(p => p.map((e, idx) => idx === i ? {...e, [k]: v} : e))
-  }
-
   function validate() {
     const e: Record<string, string> = {}
-    if (!station_id) e.station_id = 'Station is required'
+    if (!stationId) e.station_id = 'Monitoring station is required'
     if (!gpsLat || !gpsLng) e.gps = 'GPS coordinates are required'
-    const valid = entries.filter(en => en.species && en.count && parseInt(en.count) > 0)
-    if (valid.length === 0) e.entries = 'At least one species entry with count > 0 is required'
-    entries.forEach((en, i) => {
-      if (en.species && en.count && parseInt(en.count) <= 0) e[`entry_${i}`] = 'Count must be positive'
-    })
-    setErrors(e); return Object.keys(e).length === 0
+
+    const pf = Number(parrotfishBiomass)
+    if (parrotfishBiomass === '' || !Number.isFinite(pf) || pf < 0) {
+      e.parrotfish_biomass = 'Enter a non-negative biomass value in g/100m²'
+    }
+
+    const countChecks: Array<[string, string, string]> = [
+      ['snappers', snappers, 'Snappers'],
+      ['groupers', groupers, 'Groupers'],
+      ['doctorfish', doctorfish, 'Doctorfish'],
+      ['urchins', urchins, 'Urchins'],
+    ]
+    for (const [key, raw, label] of countChecks) {
+      const n = Number(raw)
+      if (raw === '' || !Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+        e[key] = `${label} must be a whole number (0 or greater)`
+      }
+    }
+
+    setErrors(e)
+    return Object.keys(e).length === 0
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!validate()) return
-    setLoading(true); setSubmitError(null); setSuccess(false)
+    setLoading(true)
+    setSubmitError(null)
+    setSuccess(false)
+
     const sb = createClient()
-    const { data: { user } } = await sb.auth.getUser()
-    if (!user) { setSubmitError('Not logged in'); setLoading(false); return }
-    const species_entries = entries.filter(en => en.species && en.count).map(en => ({ species: en.species, count: parseInt(en.count), size_class: en.size_class }))
-    const { data: inserted, error } = await sb.from('fish_surveys').insert({
-      station_id, surveyor_id: user.id,
-      species_entries,
-      transect_len_m: transectLen ? parseFloat(transectLen) : null,
-      transect_width_m: transectW ? parseFloat(transectW) : null,
-      depth_m: depth ? parseFloat(depth) : null,
-      gps_lat: parseFloat(gpsLat), gps_lng: parseFloat(gpsLng),
-      notes: notes || null, is_offline_sync: false, surveyed_at: new Date().toISOString(),
-    }).select('id').single()
-    if (error) { setSubmitError(error.message); setLoading(false); return }
+    const {
+      data: { user },
+    } = await sb.auth.getUser()
+    if (!user) {
+      setSubmitError('You must be logged in to submit a Fish Survey.')
+      setLoading(false)
+      return
+    }
+
+    const species_entries = buildFishSpeciesEntries({
+      parrotfish_biomass: parseFloat(parrotfishBiomass) || 0,
+      snappers: parseInt(snappers, 10) || 0,
+      groupers: parseInt(groupers, 10) || 0,
+      doctorfish: parseInt(doctorfish, 10) || 0,
+      urchins: parseInt(urchins, 10) || 0,
+    })
+
+    const surveyedAt = surveyDate
+      ? new Date(`${surveyDate}T12:00:00Z`).toISOString()
+      : new Date().toISOString()
+
+    const { data: inserted, error } = await sb
+      .from('fish_surveys')
+      .insert({
+        station_id: stationId,
+        surveyor_id: user.id,
+        species_entries,
+        transect_len_m: transectLen ? parseFloat(transectLen) : null,
+        transect_width_m: transectW ? parseFloat(transectW) : null,
+        depth_m: depth ? parseFloat(depth) : null,
+        gps_lat: parseFloat(gpsLat),
+        gps_lng: parseFloat(gpsLng),
+        notes: notes.trim() || null,
+        is_offline_sync: false,
+        surveyed_at: surveyedAt,
+      })
+      .select('id')
+      .single()
+
+    if (error) {
+      setSubmitError(error.message)
+      setLoading(false)
+      return
+    }
+
     await audit.formSubmit('fish_surveys', inserted?.id ?? '', 'Fish Survey')
-    setSuccess(true); setLoading(false)
-    setStationId(''); setEntries([{ species: '', count: '', size_class: '5-15cm' }])
-    setGpsLat(''); setGpsLng(''); setTransectLen(''); setTransectW(''); setDepth(''); setNotes('')
+    setSuccess(true)
+    setLoading(false)
+    setStationId('')
+    setSurveyDate(new Date().toISOString().split('T')[0])
+    setParrotfishBiomass('')
+    setSnappers('0')
+    setGroupers('0')
+    setDoctorfish('0')
+    setUrchins('0')
+    setGpsLat('')
+    setGpsLng('')
+    setTransectLen('25')
+    setTransectW('4')
+    setDepth('')
+    setNotes('')
   }
 
+  const countInputs = [
+    { key: 'snappers', value: snappers, setter: setSnappers, meta: FISH_SURVEY_METRICS[1] },
+    { key: 'groupers', value: groupers, setter: setGroupers, meta: FISH_SURVEY_METRICS[2] },
+    { key: 'doctorfish', value: doctorfish, setter: setDoctorfish, meta: FISH_SURVEY_METRICS[3] },
+    { key: 'urchins', value: urchins, setter: setUrchins, meta: FISH_SURVEY_METRICS[4] },
+  ]
+
+  const totalCount =
+    (parseInt(snappers, 10) || 0) +
+    (parseInt(groupers, 10) || 0) +
+    (parseInt(doctorfish, 10) || 0) +
+    (parseInt(urchins, 10) || 0)
+
   return (
-    <FormShell title="Fish Survey" subtitle="Record Caribbean reef fish species with counts, size classes, and transect measurements" frId="FR-FORM-02" onSubmit={onSubmit} loading={loading} success={success} error={submitError}>
-      <FieldGroup title="Station & Location">
-        <Field label="Monitoring Station" required error={errors.station_id}>
-          <select value={station_id} onChange={e => setStationId(e.target.value)} style={selectStyle}>
-            <option value="">Select station…</option>
-            {stations.map(s => <option key={s.id} value={s.id}>{s.station_code} — {s.name}</option>)}
-          </select>
-        </Field>
+    <FormShell
+      title="Fish Survey"
+      subtitle="Periodic belt-transect reef monitoring · Record Parrotfish biomass (g/100m²) and organism counts per transect for Snappers, Groupers, Doctorfish, and Urchins"
+      frId="FR-FORM-02"
+      onSubmit={onSubmit}
+      loading={loading}
+      success={success}
+      error={submitError}
+      submitLabel="Submit Fish Survey"
+    >
+      <FieldGroup title="Station, Date & Location">
+        <div className="form-grid-2">
+          <Field label="Monitoring Station" required error={errors.station_id}>
+            <select value={stationId} onChange={(e) => setStationId(e.target.value)} style={selectStyle}>
+              <option value="">Select station…</option>
+              {stations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.station_code} — {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Survey Date" hint="Periodic snapshot timestamp">
+            <input
+              type="date"
+              value={surveyDate}
+              onChange={(e) => setSurveyDate(e.target.value)}
+              style={inputStyle}
+            />
+          </Field>
+        </div>
+
         <Field label="GPS Coordinates" required error={errors.gps}>
-          <GPSCapture lat={gpsLat} lng={gpsLng} onCapture={(lat, lng) => { setGpsLat(lat.toFixed(6)); setGpsLng(lng.toFixed(6)) }} required />
+          <GPSCapture
+            lat={gpsLat}
+            lng={gpsLng}
+            onCapture={(lat, lng) => {
+              setGpsLat(lat.toFixed(6))
+              setGpsLng(lng.toFixed(6))
+            }}
+            required
+          />
         </Field>
       </FieldGroup>
 
       <FieldGroup title="Transect Parameters">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Field label="Transect Length (m)"><input type="number" step="0.5" value={transectLen} onChange={e => setTransectLen(e.target.value)} style={inputStyle} placeholder="e.g. 25" /></Field>
-          <Field label="Transect Width (m)"><input type="number" step="0.5" value={transectW} onChange={e => setTransectW(e.target.value)} style={inputStyle} placeholder="e.g. 4" /></Field>
-          <Field label="Depth (m)"><input type="number" step="0.5" value={depth} onChange={e => setDepth(e.target.value)} style={inputStyle} placeholder="e.g. 8" /></Field>
+        <div className="form-grid-3">
+          <Field label="Transect Length (m)">
+            <input
+              type="number"
+              step="0.5"
+              min="1"
+              value={transectLen}
+              onChange={(e) => setTransectLen(e.target.value)}
+              style={inputStyle}
+              placeholder="e.g. 25"
+            />
+          </Field>
+          <Field label="Transect Width (m)">
+            <input
+              type="number"
+              step="0.5"
+              min="0.5"
+              value={transectW}
+              onChange={(e) => setTransectW(e.target.value)}
+              style={inputStyle}
+              placeholder="e.g. 4"
+            />
+          </Field>
+          <Field label="Depth (m)">
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              value={depth}
+              onChange={(e) => setDepth(e.target.value)}
+              style={inputStyle}
+              placeholder="e.g. 8"
+            />
+          </Field>
         </div>
       </FieldGroup>
 
-      <FieldGroup title="Species Entries">
-        {errors.entries && <div style={{ fontSize: '0.72rem', color: '#ef4444', marginBottom: '10px' }}>{errors.entries}</div>}
+      <FieldGroup title="Herbivore Biomass Metric">
+        <div
+          style={{
+            background: 'var(--surface)',
+            border: `1px solid ${errors.parrotfish_biomass ? 'rgba(239,68,68,0.55)' : 'var(--border)'}`,
+            borderRadius: '8px',
+            padding: '14px 16px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <label
+              htmlFor="parrotfish-biomass-input"
+              style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text)' }}
+            >
+              {FISH_SURVEY_METRICS[0].label} <span style={{ color: '#ef4444' }}>*</span>
+            </label>
+            <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--teal)', fontWeight: 700 }}>
+              Unit: g/100m²
+            </span>
+          </div>
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '10px' }}>
+            {FISH_SURVEY_METRICS[0].description}
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input
+              id="parrotfish-biomass-input"
+              type="number"
+              step="0.1"
+              min="0"
+              value={parrotfishBiomass}
+              onChange={(e) => setParrotfishBiomass(e.target.value)}
+              className="tabular-nums"
+              style={{ ...inputStyle, maxWidth: '220px', fontWeight: 700 }}
+              placeholder="e.g. 1420.5"
+            />
+            <span style={{ fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+              g/100m²
+            </span>
+          </div>
+          {errors.parrotfish_biomass && (
+            <div style={{ fontSize: '0.7rem', color: '#fca5a5', marginTop: '6px' }}>
+              {errors.parrotfish_biomass}
+            </div>
+          )}
+        </div>
+      </FieldGroup>
 
-        {/* Mobile stacked species cards */}
-        <div className="md:hidden flex flex-col gap-2.5 mb-3">
-          {entries.map((en, i) => (
-            <div key={`m-${i}`} className="p-3 rounded-lg" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                  Species Entry #{i + 1}
+      <FieldGroup title="Indicator Organism Counts (Individuals per Transect)">
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '12px',
+          }}
+        >
+          {countInputs.map(({ key, value, setter, meta }) => (
+            <div
+              key={key}
+              style={{
+                background: 'var(--surface)',
+                border: `1px solid ${errors[key] ? 'rgba(239,68,68,0.55)' : 'var(--border)'}`,
+                borderRadius: '8px',
+                padding: '12px 14px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text)' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: meta.color }} />
+                  {meta.label}
                 </span>
-                {entries.length > 1 && (
-                  <button type="button" onClick={() => removeEntry(i)} aria-label="Remove species row"
-                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-md"
-                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', cursor: 'pointer', color: '#ef4444' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4h4v2"/></svg>
-                  </button>
-                )}
+                <span style={{ fontSize: '0.68rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                  count/transect
+                </span>
               </div>
-              <div className="mb-2">
-                <select value={en.species} onChange={e => updateEntry(i, 'species', e.target.value)} style={selectStyle}>
-                  <option value="">Select species…</option>
-                  {CARIBBEAN_SPECIES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-                {errors[`entry_${i}`] && <div style={{ fontSize: '0.65rem', color: '#ef4444', marginTop: '2px' }}>{errors[`entry_${i}`]}</div>}
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: '8px', lineHeight: 1.4 }}>
+                {meta.description}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" min="1" value={en.count} onChange={e => updateEntry(i, 'count', e.target.value)}
-                  style={{ ...inputStyle, textAlign: 'center' }} placeholder="Count" />
-                <select value={en.size_class} onChange={e => updateEntry(i, 'size_class', e.target.value)} style={selectStyle}>
-                  {SIZE_CLASSES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                value={value}
+                onChange={(e) => setter(e.target.value)}
+                className="tabular-nums"
+                style={{ ...inputStyle, fontWeight: 700 }}
+                placeholder="0"
+              />
+              {errors[key] && (
+                <div style={{ fontSize: '0.68rem', color: '#fca5a5', marginTop: '4px' }}>{errors[key]}</div>
+              )}
             </div>
           ))}
         </div>
 
-        {/* Desktop table */}
-        <div className="hidden md:block rounded-lg overflow-hidden mb-2.5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-            <thead>
-              <tr style={{ background: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
-                {['Species (Caribbean Taxonomy)', 'Count', 'Size Class', ''].map(h => (
-                  <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((en, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '6px 8px' }}>
-                    <select value={en.species} onChange={e => updateEntry(i, 'species', e.target.value)}
-                      style={{ ...selectStyle, fontSize: '0.78rem', padding: '6px 8px', minHeight: '38px' }}>
-                      <option value="">Select species…</option>
-                      {CARIBBEAN_SPECIES.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    {errors[`entry_${i}`] && <div style={{ fontSize: '0.65rem', color: '#ef4444', marginTop: '2px' }}>{errors[`entry_${i}`]}</div>}
-                  </td>
-                  <td style={{ padding: '6px 8px', width: '80px' }}>
-                    <input type="number" min="1" value={en.count} onChange={e => updateEntry(i, 'count', e.target.value)}
-                      style={{ ...inputStyle, fontSize: '0.82rem', padding: '6px 8px', minHeight: '38px', textAlign: 'center' }} placeholder="0" />
-                  </td>
-                  <td style={{ padding: '6px 8px', width: '110px' }}>
-                    <select value={en.size_class} onChange={e => updateEntry(i, 'size_class', e.target.value)}
-                      style={{ ...selectStyle, fontSize: '0.78rem', padding: '6px 8px', minHeight: '38px' }}>
-                      {SIZE_CLASSES.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </td>
-                  <td style={{ padding: '6px 8px', width: '36px' }}>
-                    {entries.length > 1 && (
-                      <button type="button" onClick={() => removeEntry(i)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px', borderRadius: '4px' }}
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4h4v2"/></svg>
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div
+          style={{
+            marginTop: '10px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+            fontSize: '0.75rem',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span>
+            Parrotfish Biomass:{' '}
+            <strong className="tabular-nums" style={{ color: 'var(--teal)' }}>
+              {parrotfishBiomass ? `${Number(parrotfishBiomass).toFixed(1)} g/100m²` : '—'}
+            </strong>
+          </span>
+          <span>
+            Total Indicator Count:{' '}
+            <strong className="tabular-nums" style={{ color: 'var(--text)' }}>
+              {totalCount} individuals
+            </strong>
+          </span>
         </div>
-        <button type="button" onClick={addEntry}
-          className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md cursor-pointer text-xs font-semibold"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--teal)' }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Add Species Row
-        </button>
       </FieldGroup>
 
       <FieldGroup title="Notes">
         <Field label="Observation Notes">
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} style={{...inputStyle, resize: 'vertical'}} placeholder="Additional observations, behaviour, habitat notes…" />
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            style={{ ...inputStyle, resize: 'vertical' }}
+            placeholder="Additional reef fish observations, juvenile presence, visibility, or habitat notes…"
+          />
         </Field>
       </FieldGroup>
     </FormShell>
   )
 }
-

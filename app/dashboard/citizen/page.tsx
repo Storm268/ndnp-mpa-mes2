@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { createClient, ROLE_HOME, type UserRole } from '@/lib/supabase/client'
+import { createClient, ROLE_HOME, resolveEffectiveRole, type UserRole } from '@/lib/supabase/client'
 import { signOutAndRedirect } from '@/lib/supabase/auth-helpers'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ThemeToggle } from '@/components/theme-toggle'
-import InteractiveMapLoader from '@/components/citizen/InteractiveMapLoader'
-import GeofenceAlertBanner from '@/components/citizen/GeofenceAlertBanner'
+import MapLoader from '@/components/map/MapLoader'
+import { useDevice } from '@/lib/device'
 import { getAllReports } from '@/lib/offline/db'
 import {
   Search,
@@ -26,6 +26,7 @@ import {
   AlertCircle,
   Loader2,
 } from 'lucide-react'
+import { mapCitizenReportStatus } from '@/lib/incidents/public-feedback'
 
 interface CitizenReport {
   id: string
@@ -35,7 +36,8 @@ interface CitizenReport {
   incident_type?: string | null
   severity: number
   status: string
-  validator_notes?: string | null
+  status_label?: string | null
+  public_resolution_note?: string | null
   validated_at?: string | null
   gps_lat?: number | null
   gps_lng?: number | null
@@ -44,59 +46,10 @@ interface CitizenReport {
   source?: 'online' | 'offline'
 }
 
-type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
+type StatusFilter = 'all' | 'pending' | 'active_responded' | 'not_approved'
 
-const STATUS_META: Record<
-  string,
-  { label: string; color: string; bg: string; border: string; summary: string }
-> = {
-  pending: {
-    label: 'Pending Review',
-    color: '#f59e0b',
-    bg: 'rgba(245,158,11,0.12)',
-    border: 'rgba(245,158,11,0.3)',
-    summary: 'Your report has been received and is awaiting review by park rangers or managers.',
-  },
-  approved: {
-    label: 'Accepted',
-    color: '#10b981',
-    bg: 'rgba(16,185,129,0.12)',
-    border: 'rgba(16,185,129,0.3)',
-    summary: 'Your report has been reviewed and accepted by park operations.',
-  },
-  resolved: {
-    label: 'Resolved',
-    color: '#10b981',
-    bg: 'rgba(16,185,129,0.12)',
-    border: 'rgba(16,185,129,0.3)',
-    summary: 'Your report has been reviewed and marked resolved by park operations.',
-  },
-  rejected: {
-    label: 'Rejected',
-    color: '#ef4444',
-    bg: 'rgba(239,68,68,0.12)',
-    border: 'rgba(239,68,68,0.3)',
-    summary: 'Your report was reviewed and closed/rejected. See reviewer notes below if provided.',
-  },
-  offline_pending: {
-    label: 'Saved Offline',
-    color: '#00bcd4',
-    bg: 'rgba(0,188,212,0.12)',
-    border: 'rgba(0,188,212,0.3)',
-    summary: 'Saved locally on your device and will upload automatically once online.',
-  },
-}
-
-function getStatusMeta(status: string) {
-  return (
-    STATUS_META[status] ?? {
-      label: status?.replace(/_/g, ' ') || 'Pending Review',
-      color: '#6b7280',
-      bg: 'rgba(107,114,128,0.12)',
-      border: 'rgba(107,114,128,0.3)',
-      summary: 'Report status recorded in system.',
-    }
-  )
+function getStatusMeta(status: string, publicResolutionNote?: string | null) {
+  return mapCitizenReportStatus(status, publicResolutionNote)
 }
 
 const SEV_COLOR = (s: number) =>
@@ -126,6 +79,7 @@ function saveStoredReportId(id: string) {
 
 export default function CitizenPortalPage() {
   const router = useRouter()
+  const { isPhone } = useDevice()
   const [user, setUser] = useState<{ email: string; full_name: string; role?: UserRole } | null>(null)
   const [reports, setReports] = useState<CitizenReport[]>([])
   const [loading, setLoading] = useState(true)
@@ -193,7 +147,7 @@ export default function CitizenPortalPage() {
             incident_type: (p.payload.incident_type as string) || null,
             severity: Number(p.payload.severity) || 2,
             status: 'offline_pending',
-            validator_notes: null,
+            public_resolution_note: null,
             validated_at: null,
             gps_lat: typeof p.payload.gps_lat === 'number' ? p.payload.gps_lat : null,
             gps_lng: typeof p.payload.gps_lng === 'number' ? p.payload.gps_lng : null,
@@ -228,7 +182,7 @@ export default function CitizenPortalPage() {
           .eq('id', u.id)
           .maybeSingle()
 
-        const resolvedRole = (profile?.role as UserRole) || 'citizen'
+        const resolvedRole = resolveEffectiveRole(profile?.role, u.app_metadata)
         setUser({
           email: profile?.email || u.email || '',
           full_name: profile?.full_name || u.email || 'Citizen',
@@ -244,7 +198,7 @@ export default function CitizenPortalPage() {
     load()
   }, [router, fetchCitizenReports])
 
-  // Real-time status updates + focus/interval sync when park staff accept/resolve/reject a report
+  // Periodic status refresh + focus sync when park staff update or respond to a report
   useEffect(() => {
     const supabase = createClient()
     const ch = supabase
@@ -309,15 +263,26 @@ export default function CitizenPortalPage() {
     await signOutAndRedirect('/')
   }
 
-  const pendingCount = reports.filter((r) => r.status === 'pending' || r.status === 'offline_pending').length
-  const approvedCount = reports.filter((r) => r.status === 'approved' || r.status === 'resolved').length
-  const rejectedCount = reports.filter((r) => r.status === 'rejected').length
+  const pendingCount = reports.filter((r) => {
+    const k = getStatusMeta(r.status, r.public_resolution_note).status
+    return k === 'pending' || k === 'offline_pending'
+  }).length
+  const activeRespondedCount = reports.filter((r) => {
+    const k = getStatusMeta(r.status, r.public_resolution_note).status
+    return k === 'accepted' || k === 'responded' || k === 'resolved'
+  }).length
+  const notApprovedCount = reports.filter(
+    (r) => getStatusMeta(r.status, r.public_resolution_note).status === 'not_approved'
+  ).length
 
   const filteredReports = reports.filter((r) => {
     if (statusFilter === 'all') return true
-    if (statusFilter === 'pending') return r.status === 'pending' || r.status === 'offline_pending'
-    if (statusFilter === 'approved') return r.status === 'approved' || r.status === 'resolved'
-    return r.status === statusFilter
+    const k = getStatusMeta(r.status, r.public_resolution_note).status
+    if (statusFilter === 'pending') return k === 'pending' || k === 'offline_pending'
+    if (statusFilter === 'active_responded') {
+      return k === 'accepted' || k === 'responded' || k === 'resolved'
+    }
+    return k === 'not_approved'
   })
 
   if (loading) {
@@ -338,12 +303,21 @@ export default function CitizenPortalPage() {
 
   return (
     <div style={{ minHeight: '100%', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-jakarta)' }}>
-      {/* Portal Sub-Header */}
-      <header
-        className="border-b border-[var(--border)] px-4 py-3 md:px-7 md:py-0 md:min-h-[60px] flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)]"
+      {/* Context Bar */}
+      <div
+        style={{
+          borderBottom: '1px solid var(--border)',
+          padding: isPhone ? '10px 14px' : '12px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          background: 'var(--surface)',
+          gap: '10px',
+        }}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <Link href="/dashboard/citizen" className="flex items-center gap-2 no-underline shrink-0">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <Link href="/dashboard/citizen" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
             <div
               style={{
                 width: '30px',
@@ -353,102 +327,150 @@ export default function CitizenPortalPage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
               <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945" />
               </svg>
             </div>
-            <span className="hidden sm:inline text-[13px] text-[var(--text-muted)]">NDNP Marine Park</span>
+            {!isPhone && <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>NDNP Marine Park</span>}
           </Link>
-          <span className="hidden sm:inline text-[var(--border2)]">/</span>
-          <span className="text-[13px] font-semibold text-[var(--text)] truncate">Citizen Portal</span>
+          {!isPhone && <span style={{ color: 'var(--border2)' }}>/</span>}
+          <span style={{ fontSize: '13px', color: 'var(--text)', fontWeight: '700' }}>Citizen Portal</span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => setActiveTab('map')}
-            className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer flex-1 sm:flex-initial justify-center"
+            className="touch-btn"
             style={{
+              fontSize: '12px',
+              fontWeight: 600,
               color: activeTab === 'map' ? 'var(--teal)' : 'var(--text-dim)',
+              padding: '6px 12px',
+              borderRadius: '6px',
               border: activeTab === 'map' ? '1px solid rgba(0, 188, 212, 0.35)' : '1px solid var(--border)',
               background: activeTab === 'map' ? 'rgba(0, 188, 212, 0.1)' : 'var(--surface2)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
               fontFamily: 'inherit',
             }}
           >
             <MapIcon size={14} />
-            <span>Interactive Map</span>
+            <span>{isPhone ? 'Park Map' : 'Park GIS Map'}</span>
           </button>
 
           {user && (
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
-              className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer flex-1 sm:flex-initial justify-center"
+              className="touch-btn"
               style={{
+                fontSize: '12px',
+                fontWeight: 600,
                 color: activeTab === 'reports' ? 'var(--teal)' : 'var(--text-dim)',
+                padding: '6px 12px',
+                borderRadius: '6px',
                 border: activeTab === 'reports' ? '1px solid rgba(0, 188, 212, 0.35)' : '1px solid var(--border)',
                 background: activeTab === 'reports' ? 'rgba(0, 188, 212, 0.1)' : 'var(--surface2)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
             >
               <ClipboardList size={14} />
-              <span>My Reports ({reports.length})</span>
+              <span>{isPhone ? `Reports (${reports.length})` : `My Reports (${reports.length})`}</span>
             </button>
           )}
 
-          <div className="hidden md:flex items-center gap-2">
-            <ThemeToggle />
-          </div>
+          {!isPhone && <ThemeToggle />}
 
           {user ? (
-            <div className="flex items-center gap-2 flex-wrap">
+            <>
               {user.role && user.role !== 'citizen' && (
                 <Link
                   href={ROLE_HOME[user.role] || '/dashboard/operational'}
-                  className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-[7px] text-xs font-bold no-underline inline-flex items-center"
+                  className="touch-btn"
                   style={{
+                    padding: '6px 12px',
+                    borderRadius: '7px',
                     border: '1px solid rgba(0, 188, 212, 0.35)',
                     background: 'rgba(0, 188, 212, 0.1)',
                     color: 'var(--teal)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
                   }}
                 >
-                  Back to Operations
+                  {isPhone ? 'Operations' : 'Back to Operations'}
                 </Link>
               )}
-              <span className="hidden lg:inline text-[13px] text-[var(--text-dim)]">{user.email}</span>
-              <button
-                onClick={handleLogout}
-                title="Sign out of account"
-                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer"
-                style={{
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface2)',
-                  color: 'var(--text-dim)',
-                  fontFamily: 'inherit',
-                }}
-              >
-                <LogOut size={14} />
-                <span>Sign Out</span>
-              </button>
-            </div>
+              {!isPhone && <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>{user.email}</span>}
+              {!isPhone && (
+                <button
+                  onClick={handleLogout}
+                  title="Sign out of account"
+                  style={{
+                    padding: '7px 14px',
+                    border: '1px solid var(--border)',
+                    borderRadius: '7px',
+                    background: 'var(--surface2)',
+                    color: 'var(--text-dim)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <LogOut size={14} />
+                  <span>Sign Out</span>
+                </button>
+              )}
+            </>
           ) : (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Link
                 href="/login"
-                className="min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-[7px] text-xs font-bold text-white no-underline inline-flex items-center justify-center flex-1 sm:flex-initial"
-                style={{ background: 'linear-gradient(135deg, #00bcd4, #0077a8)' }}
+                className="touch-btn"
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '7px',
+                  background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
+                  color: '#fff',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
               >
-                Citizen &amp; Staff Sign In
+                {isPhone ? 'Sign In' : 'Citizen & Staff Sign In'}
               </Link>
               <Link
                 href="/register"
-                className="min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-[7px] text-xs font-semibold no-underline inline-flex items-center justify-center"
+                className="touch-btn"
                 style={{
+                  padding: '6px 14px',
+                  borderRadius: '7px',
                   background: 'var(--surface2)',
                   border: '1px solid var(--border)',
                   color: 'var(--text)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                 }}
               >
                 Register
@@ -456,41 +478,72 @@ export default function CitizenPortalPage() {
             </div>
           )}
         </div>
-      </header>
+      </div>
 
-      <main className="mx-auto max-w-[1280px] px-4 py-5 md:px-6 md:py-7">
+      <div className="app-page" style={{ maxWidth: '1280px' }}>
         {/* Welcome Banner */}
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: isPhone ? 'stretch' : 'flex-start',
+            flexDirection: isPhone ? 'column' : 'row',
+            flexWrap: 'wrap',
+            gap: '14px',
+            marginBottom: '20px',
+          }}
+        >
           <div>
-            <h1 className="text-[22px] sm:text-[26px] font-extrabold text-[var(--text)] tracking-[-0.3px] mb-1">
+            <h1 style={{ fontSize: isPhone ? '1.3rem' : '26px', fontWeight: '800', color: 'var(--text)', letterSpacing: '-0.3px', marginBottom: '4px' }}>
               {user ? `Welcome back, ${user.full_name.split(' ')[0]}` : 'NDNP Citizen Portal'}
             </h1>
-            <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-              Explore the real-time GIS map, report marine incidents, and track the live review status of your reports.
+            <p style={{ fontSize: isPhone ? '0.84rem' : '14px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Explore the unified Park GIS Map, submit Marine, Terrestrial, or Heritage Park Incidents, and track the live review status of your reports.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center w-full md:w-auto">
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: isPhone ? '100%' : undefined }}>
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
-              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer w-full sm:w-auto"
+              className="touch-btn"
               style={{
+                flex: isPhone ? '1 1 140px' : undefined,
+                justifyContent: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 16px',
                 background: 'var(--surface)',
                 border: '1px solid var(--border)',
+                borderRadius: '8px',
                 color: 'var(--text)',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
             >
               <ClipboardList size={15} color="#00bcd4" />
-              <span>Check Report Status</span>
+              <span>Report Status</span>
             </button>
 
             <Link
               href="/report"
-              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-bold text-white no-underline w-full sm:w-auto"
+              className="touch-btn"
               style={{
+                flex: isPhone ? '1 1 160px' : undefined,
+                justifyContent: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 18px',
                 background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                borderRadius: '8px',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 700,
+                textDecoration: 'none',
                 boxShadow: '0 2px 10px rgba(239, 68, 68, 0.3)',
               }}
             >
@@ -501,7 +554,7 @@ export default function CitizenPortalPage() {
         </div>
 
         {/* Quick Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6 tabular-nums">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '12px', marginBottom: '20px' }}>
           <div style={{ padding: '16px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: 'var(--card-shadow)' }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(0,188,212,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <MapIcon size={18} color="#00bcd4" />
@@ -553,12 +606,12 @@ export default function CitizenPortalPage() {
                 tabIndex={0}
                 onClick={() => {
                   setActiveTab('reports')
-                  setStatusFilter('approved')
+                  setStatusFilter('active_responded')
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     setActiveTab('reports')
-                    setStatusFilter('approved')
+                    setStatusFilter('active_responded')
                   }
                 }}
                 style={{
@@ -577,8 +630,8 @@ export default function CitizenPortalPage() {
                   <CheckCircle2 size={18} color="#10b981" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '18px', fontWeight: '800', color: '#10b981' }}>{approvedCount}</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Accepted / Resolved</div>
+                  <div style={{ fontSize: '18px', fontWeight: '800', color: '#10b981' }}>{activeRespondedCount}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Accepted / Responded</div>
                 </div>
               </div>
 
@@ -620,15 +673,22 @@ export default function CitizenPortalPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 mb-4 border-b border-[var(--border)] pb-2.5 overflow-x-auto">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
           <button
             type="button"
             onClick={() => setActiveTab('map')}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
             style={{
+              padding: '8px 16px',
+              borderRadius: '8px',
               border: 'none',
               background: activeTab === 'map' ? 'rgba(0,188,212,0.15)' : 'transparent',
               color: activeTab === 'map' ? 'var(--teal)' : 'var(--text-muted)',
+              fontWeight: 700,
+              fontSize: '13px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
               fontFamily: 'inherit',
             }}
           >
@@ -640,11 +700,18 @@ export default function CitizenPortalPage() {
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
-              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
               style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
                 border: 'none',
                 background: activeTab === 'reports' ? 'rgba(0,188,212,0.15)' : 'transparent',
                 color: activeTab === 'reports' ? 'var(--teal)' : 'var(--text-muted)',
+                fontWeight: 700,
+                fontSize: '13px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
                 fontFamily: 'inherit',
               }}
             >
@@ -654,60 +721,92 @@ export default function CitizenPortalPage() {
           )}
         </div>
 
-        {/* Tab 1: Citizen Interactive Marine & Trail Map */}
+        {/* Tab 1: Citizen Trail & Heritage Map */}
         {activeTab === 'map' && (
-          <div className="mb-8">
-            <div className="rounded-t-2xl overflow-hidden border border-b-0 border-[var(--border)]">
-              <GeofenceAlertBanner />
-            </div>
+          <div style={{ marginBottom: '24px' }}>
             <div
-              className="h-[430px] sm:h-[540px] md:h-[620px] w-full rounded-b-2xl overflow-hidden border border-[var(--border)] relative"
-              style={{ boxShadow: 'var(--card-shadow)', isolation: 'isolate', zIndex: 1 }}
+              className="map-shell-root"
+              style={{
+                height: isPhone ? 'calc(100dvh - 180px)' : '620px',
+                minHeight: isPhone ? '420px' : '540px',
+                width: '100%',
+                borderRadius: '14px',
+                overflow: 'hidden',
+                border: '1px solid var(--border)',
+                boxShadow: 'var(--card-shadow)',
+                position: 'relative',
+              }}
             >
-              <InteractiveMapLoader showDrawer={true} initialDrawerOpen={true} />
+              <MapLoader isCitizenView />
             </div>
-            <div className="mt-2.5 flex justify-between items-center text-xs text-[var(--text-muted)] px-1">
-              <span>Interactive citizen map: UNESCO World Heritage landmarks, marine trails, coral sanctuary zones &amp; species habitats.</span>
+            <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--text-muted)', padding: '0 4px' }}>
+              <span>Unified Park GIS Map: Official NDNP GIS layers, Park Incidents, monitoring stations, heritage sites &amp; wildlife sightings.</span>
             </div>
           </div>
         )}
 
         {/* Tab 2: My Reports & Live Status */}
         {activeTab === 'reports' && (
-          <div className="flex flex-col gap-5">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {/* Reference ID Lookup Card */}
             <div
-              className="p-4 sm:p-5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)]"
-              style={{ boxShadow: 'var(--card-shadow)' }}
+              style={{
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                borderRadius: '14px',
+                padding: '18px 20px',
+                boxShadow: 'var(--card-shadow)',
+              }}
             >
-              <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
                 <div>
-                  <h2 className="text-[15px] font-bold text-[var(--text)] m-0">
+                  <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text)', margin: 0 }}>
                     Track Report Status by Reference ID
                   </h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5 mb-0">
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                     Submitted an anonymous report or using a different device? Enter your Reference ID (e.g. INC-...) to check its live status.
                   </p>
                 </div>
               </div>
 
-              <form onSubmit={handleLookupByRef} className="flex flex-col sm:flex-row gap-2.5">
-                <div className="flex-1 min-w-0 relative">
+              <form onSubmit={handleLookupByRef} style={{ display: 'flex', flexDirection: isPhone ? 'column' : 'row', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
                   <input
                     type="text"
                     value={lookupRef}
                     onChange={(e) => setLookupRef(e.target.value)}
                     placeholder="Enter Reference ID (e.g. INC-MVH03GSM)"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text)] font-mono outline-none"
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface2)',
+                      color: 'var(--text)',
+                      fontSize: '13px',
+                      fontFamily: 'monospace',
+                      outline: 'none',
+                    }}
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={lookupLoading}
-                  className="min-h-[44px] px-4 py-2.5 rounded-lg border-none text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                  className="touch-btn"
                   style={{
+                    width: isPhone ? '100%' : undefined,
+                    justifyContent: 'center',
+                    padding: '10px 18px',
+                    borderRadius: '8px',
+                    border: 'none',
                     background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 700,
                     cursor: lookupLoading ? 'wait' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
                     fontFamily: 'inherit',
                   }}
                 >
@@ -749,7 +848,7 @@ export default function CitizenPortalPage() {
                     padding: '14px 16px',
                     borderRadius: '10px',
                     background: 'var(--surface2)',
-                    border: `1px solid ${getStatusMeta(lookupResult.status).border}`,
+                    border: `1px solid ${getStatusMeta(lookupResult.status, lookupResult.public_resolution_note).border}`,
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -777,12 +876,12 @@ export default function CitizenPortalPage() {
                       borderRadius: '20px',
                       fontSize: '11px',
                       fontWeight: 700,
-                      background: getStatusMeta(lookupResult.status).bg,
-                      color: getStatusMeta(lookupResult.status).color,
-                      border: `1px solid ${getStatusMeta(lookupResult.status).border}`,
+                      background: getStatusMeta(lookupResult.status, lookupResult.public_resolution_note).bg,
+                      color: getStatusMeta(lookupResult.status, lookupResult.public_resolution_note).color,
+                      border: `1px solid ${getStatusMeta(lookupResult.status, lookupResult.public_resolution_note).border}`,
                     }}
                   >
-                    {getStatusMeta(lookupResult.status).label}
+                    {getStatusMeta(lookupResult.status, lookupResult.public_resolution_note).label}
                   </span>
                 </div>
               )}
@@ -808,9 +907,9 @@ export default function CitizenPortalPage() {
                     {(
                       [
                         { id: 'all', label: 'All', count: reports.length, color: 'var(--teal)' },
-                        { id: 'pending', label: 'Pending', count: pendingCount, color: '#f59e0b' },
-                        { id: 'approved', label: 'Accepted / Resolved', count: approvedCount, color: '#10b981' },
-                        { id: 'rejected', label: 'Rejected', count: rejectedCount, color: '#ef4444' },
+                        { id: 'pending', label: 'Under Review', count: pendingCount, color: '#f59e0b' },
+                        { id: 'active_responded', label: 'Accepted / Responded', count: activeRespondedCount, color: '#10b981' },
+                        { id: 'not_approved', label: 'Not Approved', count: notApprovedCount, color: '#94a3b8' },
                       ] as const
                     ).map((tab) => {
                       const active = statusFilter === tab.id
@@ -819,8 +918,12 @@ export default function CitizenPortalPage() {
                           key={tab.id}
                           type="button"
                           onClick={() => setStatusFilter(tab.id)}
-                          className="min-h-[38px] sm:min-h-[30px] px-3 py-1 rounded-md text-xs sm:text-[11px] font-bold cursor-pointer"
                           style={{
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
                             fontFamily: 'inherit',
                             border: active ? `1px solid ${tab.color}` : '1px solid var(--border)',
                             background: active ? 'var(--surface2)' : 'transparent',
@@ -834,24 +937,30 @@ export default function CitizenPortalPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 flex-wrap">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <button
                     type="button"
                     disabled={refreshing}
                     onClick={() => fetchCitizenReports(true)}
-                    className="min-h-[40px] sm:min-h-[32px] px-3 py-1.5 rounded-[7px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     style={{
+                      padding: '6px 11px',
+                      borderRadius: '7px',
                       border: '1px solid var(--border)',
                       background: 'var(--surface)',
                       color: 'var(--text-dim)',
+                      fontSize: '12px',
+                      fontWeight: 600,
                       cursor: refreshing ? 'wait' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
                       fontFamily: 'inherit',
                     }}
                   >
                     <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
                     <span>Refresh Status</span>
                   </button>
-                  <Link href="/report" className="text-xs font-semibold text-[#ef4444] no-underline py-1.5">
+                  <Link href="/report" style={{ fontSize: '12px', fontWeight: 600, color: '#ef4444', textDecoration: 'none' }}>
                     + Submit Another Report
                   </Link>
                 </div>
@@ -870,7 +979,15 @@ export default function CitizenPortalPage() {
                 >
                   <div style={{ fontSize: '40px', marginBottom: '14px' }}>🐠</div>
                   <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text)', marginBottom: '8px' }}>
-                    {reports.length === 0 ? 'No reports tracked yet' : `No ${statusFilter} reports`}
+                    {reports.length === 0
+                      ? 'No reports tracked yet'
+                      : statusFilter === 'pending'
+                        ? 'No reports under review'
+                        : statusFilter === 'active_responded'
+                          ? 'No accepted or responded reports'
+                          : statusFilter === 'not_approved'
+                            ? 'No unapproved reports'
+                            : 'No matching reports'}
                   </h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '22px' }}>
                     {reports.length === 0
@@ -896,7 +1013,7 @@ export default function CitizenPortalPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {filteredReports.map((r) => {
-                    const sm = getStatusMeta(r.status)
+                    const sm = getStatusMeta(r.status, r.public_resolution_note)
                     return (
                       <div
                         key={r.id}
@@ -909,12 +1026,18 @@ export default function CitizenPortalPage() {
                             setSelectedReport(r)
                           }
                         }}
-                        className="flex flex-col sm:grid sm:grid-cols-[1fr_auto] gap-3 items-start rounded-xl p-4 sm:px-5 sm:py-4 cursor-pointer"
                         style={{
                           background: 'var(--surface)',
                           border: '1px solid var(--border)',
                           borderLeft: `3px solid ${sm.color}`,
+                          borderRadius: '12px',
+                          padding: isPhone ? '14px 16px' : '16px 20px',
+                          display: 'grid',
+                          gridTemplateColumns: isPhone ? '1fr' : '1fr auto',
+                          gap: '12px',
+                          alignItems: 'start',
                           boxShadow: 'var(--card-shadow)',
+                          cursor: 'pointer',
                         }}
                       >
                         <div>
@@ -984,14 +1107,14 @@ export default function CitizenPortalPage() {
                             {r.description}
                           </div>
 
-                          {r.validator_notes && (
+                          {r.public_resolution_note && (
                             <div
                               style={{
                                 marginTop: '8px',
                                 padding: '7px 10px',
                                 borderRadius: '7px',
-                                background: 'var(--surface2)',
-                                border: '1px solid var(--border)',
+                                background: 'rgba(16,185,129,0.06)',
+                                border: '1px solid rgba(16,185,129,0.25)',
                                 fontSize: '12px',
                                 color: 'var(--text)',
                                 display: 'flex',
@@ -999,15 +1122,26 @@ export default function CitizenPortalPage() {
                                 gap: '6px',
                               }}
                             >
-                              <FileText size={13} color="#00bcd4" style={{ flexShrink: 0, marginTop: '2px' }} />
+                              <FileText size={13} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} />
                               <span>
-                                <b>Ranger Note:</b> {r.validator_notes}
+                                <b>Park Response:</b> {r.public_resolution_note}
                               </span>
                             </div>
                           )}
                         </div>
 
-                        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+                        <div
+                          style={{
+                            textAlign: isPhone ? 'left' : 'right',
+                            display: 'flex',
+                            flexDirection: isPhone ? 'row' : 'column',
+                            justifyContent: isPhone ? 'space-between' : 'flex-start',
+                            alignItems: isPhone ? 'center' : 'flex-end',
+                            gap: '8px',
+                            borderTop: isPhone ? '1px solid var(--border)' : 'none',
+                            paddingTop: isPhone ? '10px' : 0,
+                          }}
+                        >
                           <span
                             style={{
                               padding: '4px 10px',
@@ -1023,9 +1157,9 @@ export default function CitizenPortalPage() {
                               gap: '5px',
                             }}
                           >
-                            {r.status === 'approved' ? (
+                            {sm.status === 'accepted' || sm.status === 'responded' || sm.status === 'resolved' ? (
                               <CheckCircle2 size={12} />
-                            ) : r.status === 'rejected' ? (
+                            ) : sm.status === 'not_approved' ? (
                               <XCircle size={12} />
                             ) : (
                               <Clock size={12} />
@@ -1044,25 +1178,49 @@ export default function CitizenPortalPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Report Status Detail Modal */}
       {selectedReport && (
         <div
           onClick={() => setSelectedReport(null)}
-          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-2.5 sm:p-5"
           style={{
+            position: 'fixed',
+            inset: 0,
             background: 'rgba(2, 6, 23, 0.72)',
             backdropFilter: 'blur(4px)',
+            zIndex: 1600,
+            display: 'flex',
+            alignItems: isPhone ? 'flex-end' : 'center',
+            justifyContent: 'center',
+            padding: isPhone ? 0 : '20px',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[580px] max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-            style={{ boxShadow: '0 24px 64px rgba(0,0,0,0.45)' }}
+            className={isPhone ? 'pb-safe' : undefined}
+            style={{
+              width: '100%',
+              maxWidth: isPhone ? '100%' : '580px',
+              maxHeight: isPhone ? '90dvh' : '90vh',
+              overflowY: 'auto',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: isPhone ? '16px 16px 0 0' : '16px',
+              boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
+            }}
           >
             {/* Modal Header */}
-            <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[var(--border)] flex items-start justify-between gap-3 shrink-0">
+            <div
+              style={{
+                padding: '18px 22px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
                   <h3 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
@@ -1093,18 +1251,34 @@ export default function CitizenPortalPage() {
                 type="button"
                 onClick={() => setSelectedReport(null)}
                 aria-label="Close report status modal"
-                className="min-w-[40px] min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text-muted)] flex items-center justify-center cursor-pointer shrink-0"
+                style={{
+                  padding: '6px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface2)',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                }}
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="px-4 py-4 sm:px-5 sm:py-5 flex flex-col gap-4 overflow-y-auto flex-1">
+            <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Status Banner & Progress Stepper */}
               {(() => {
-                const sm = getStatusMeta(selectedReport.status)
-                const isDone = selectedReport.status === 'approved' || selectedReport.status === 'resolved' || selectedReport.status === 'rejected'
+                const sm = getStatusMeta(selectedReport.status, selectedReport.public_resolution_note)
+                const isReviewed =
+                  sm.status === 'accepted' ||
+                  sm.status === 'responded' ||
+                  sm.status === 'resolved' ||
+                  sm.status === 'not_approved'
+                const isFinalStepDone =
+                  sm.status === 'responded' ||
+                  sm.status === 'resolved' ||
+                  sm.status === 'not_approved'
                 return (
                   <div
                     style={{
@@ -1116,9 +1290,9 @@ export default function CitizenPortalPage() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '14px', fontWeight: 800, color: sm.color, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        {selectedReport.status === 'approved' || selectedReport.status === 'resolved' ? (
+                        {sm.status === 'accepted' || sm.status === 'responded' || sm.status === 'resolved' ? (
                           <CheckCircle2 size={16} />
-                        ) : selectedReport.status === 'rejected' ? (
+                        ) : sm.status === 'not_approved' ? (
                           <XCircle size={16} />
                         ) : (
                           <Clock size={16} />
@@ -1136,20 +1310,21 @@ export default function CitizenPortalPage() {
                     </p>
 
                     {/* 3-step progress bar */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                       {[
-                        { label: '1. Submitted', done: true },
-                        { label: '2. Ranger Review', done: isDone, active: !isDone },
+                        { label: '1. Submitted', done: true, active: false },
                         {
                           label:
-                            selectedReport.status === 'resolved'
-                              ? '3. Resolved'
-                              : selectedReport.status === 'approved'
-                                ? '3. Accepted'
-                                : selectedReport.status === 'rejected'
-                                  ? '3. Rejected'
-                                  : '3. Decision',
-                          done: isDone,
+                            sm.status === 'accepted'
+                              ? '2. Accepted'
+                              : '2. Park Review',
+                          done: isReviewed,
+                          active: !isReviewed,
+                        },
+                        {
+                          label: sm.step3Label,
+                          done: isFinalStepDone,
+                          active: sm.status === 'accepted',
                         },
                       ].map((step) => (
                         <div
@@ -1173,22 +1348,36 @@ export default function CitizenPortalPage() {
                 )
               })()}
 
-              {/* Ranger Review Notes */}
-              {selectedReport.validator_notes && (
+              {/* Official Public Resolution Summary */}
+              {selectedReport.public_resolution_note ? (
                 <div
                   style={{
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: 'var(--surface2)',
-                    border: '1px solid var(--border)',
+                    background: 'rgba(16,185,129,0.06)',
+                    border: '1px solid rgba(16,185,129,0.28)',
                   }}
                 >
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
-                    Park Operations Review Note
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
+                    Official Park Resolution Summary
                   </div>
-                  <div style={{ fontSize: '13px', color: 'var(--text)', lineHeight: 1.5 }}>
-                    {selectedReport.validator_notes}
+                  <div style={{ fontSize: '13px', color: 'var(--text)', lineHeight: 1.55 }}>
+                    {selectedReport.public_resolution_note}
                   </div>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: '11px 14px',
+                    borderRadius: '10px',
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    fontSize: '12px',
+                    color: 'var(--text-muted)',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  No public resolution summary has been posted yet. Once park operations complete their review or field follow-up, an official update will appear here.
                 </div>
               )}
 
@@ -1218,12 +1407,31 @@ export default function CitizenPortalPage() {
               </div>
             </div>
 
-            <div className="px-4 py-3.5 sm:px-5 border-t border-[var(--border)] flex justify-end bg-[var(--surface2)] shrink-0">
+            <div
+              style={{
+                padding: '14px 22px',
+                borderTop: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                background: 'var(--surface2)',
+                borderBottomLeftRadius: '16px',
+                borderBottomRightRadius: '16px',
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto px-5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[13px] font-semibold cursor-pointer"
-                style={{ fontFamily: 'inherit' }}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
               >
                 Close
               </button>

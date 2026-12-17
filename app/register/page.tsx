@@ -6,8 +6,10 @@ import { clearClientAuthArtifacts } from '@/lib/supabase/auth-helpers'
 import Link from 'next/link'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { ShieldCheck, UserCheck, AlertCircle } from 'lucide-react'
+import { useDevice } from '@/lib/device'
 
 export default function RegisterPage() {
+  const { isPhone } = useDevice()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
@@ -46,13 +48,9 @@ export default function RegisterPage() {
     setLoading(true)
 
     try {
-      // 1. Make the register button trigger an insert to save the new user to Supabase
-      // and automatically assign the default role/login type of 'citizen'
       const response = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: form.email,
           password: form.password,
@@ -71,7 +69,6 @@ export default function RegisterPage() {
         return
       }
 
-      // 2. Clear any prior session and automatically authenticate the newly registered citizen
       try {
         const supabase = createClient()
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
@@ -92,7 +89,6 @@ export default function RegisterPage() {
       setSuccess(true)
       setLoading(false)
 
-      // 3. Hard redirect to the citizen dashboard so the new session loads cleanly
       setTimeout(() => {
         window.location.replace('/dashboard/citizen')
       }, 1500)
@@ -110,7 +106,7 @@ export default function RegisterPage() {
     border: '1px solid var(--border)',
     borderRadius: '8px',
     color: 'var(--text)',
-    fontSize: '14px',
+    fontSize: isPhone ? '16px' : '14px',
     outline: 'none',
     fontFamily: 'inherit',
     boxSizing: 'border-box',
@@ -128,23 +124,32 @@ export default function RegisterPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10"
       style={{
+        minHeight: '100dvh',
         background: 'var(--bg)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: isPhone ? '20px 14px 36px' : '40px 16px',
         fontFamily: 'var(--font-jakarta)',
       }}
     >
-      <div className="w-full max-w-[540px]">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+      <div style={{ width: '100%', maxWidth: '540px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 no-underline min-h-[44px]"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              textDecoration: 'none',
+              minHeight: '36px',
+            }}
           >
             <div
               style={{
-                width: '32px',
-                height: '32px',
+                width: '30px',
+                height: '30px',
                 borderRadius: '8px',
                 background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
                 display: 'flex',
@@ -152,7 +157,7 @@ export default function RegisterPage() {
                 justifyContent: 'center',
               }}
             >
-              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="white" strokeWidth="2">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -160,22 +165,24 @@ export default function RegisterPage() {
                 />
               </svg>
             </div>
-            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>NDNP Marine Park</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>← NDNP Home</span>
           </Link>
           <ThemeToggle />
         </div>
 
-        <div className="text-center mb-7">
+        <div style={{ textAlign: 'center', marginBottom: isPhone ? '20px' : '28px' }}>
           <h1
-            className="text-2xl sm:text-[26px] font-extrabold mb-2"
             style={{
+              fontSize: isPhone ? '22px' : '26px',
+              fontWeight: '800',
               color: 'var(--text)',
+              marginBottom: '8px',
               letterSpacing: '-0.3px',
             }}
           >
             Citizen Registration
           </h1>
-          <p className="text-[13px] sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
             Create your account to submit and track marine incidents &amp; citizen science sightings
           </p>
         </div>
@@ -206,10 +213,11 @@ export default function RegisterPage() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="p-5 sm:p-7 rounded-2xl"
             style={{
               background: 'var(--surface)',
               border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: isPhone ? '20px 16px' : '28px',
               boxShadow: 'var(--card-shadow)',
             }}
           >
@@ -233,13 +241,12 @@ export default function RegisterPage() {
               </div>
             )}
 
-            {/* Default Role Notice */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '8px 12px',
+                padding: '10px 12px',
                 background: 'rgba(0,188,212,0.08)',
                 border: '1px solid rgba(0,188,212,0.25)',
                 borderRadius: '8px',
@@ -254,8 +261,8 @@ export default function RegisterPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <div className="sm:col-span-2">
+            <div className="form-grid-2" style={{ gap: '14px', marginBottom: '16px' }}>
+              <div style={{ gridColumn: '1/-1' }}>
                 <label style={labelStyle}>Full Name *</label>
                 <input
                   required
@@ -265,7 +272,7 @@ export default function RegisterPage() {
                   onChange={(e) => update('full_name', e.target.value)}
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div style={{ gridColumn: '1/-1' }}>
                 <label style={labelStyle}>Email Address *</label>
                 <input
                   required
@@ -311,7 +318,7 @@ export default function RegisterPage() {
                 <label style={labelStyle}>Nationality</label>
                 <input
                   style={inputStyle}
-                  placeholder="e.g. Antiguan &amp; Barbudan"
+                  placeholder="e.g. Antiguan & Barbudan"
                   value={form.nationality}
                   onChange={(e) => update('nationality', e.target.value)}
                 />
@@ -338,7 +345,7 @@ export default function RegisterPage() {
                   onChange={(e) => update('id_number', e.target.value)}
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div style={{ gridColumn: '1/-1' }}>
                 <label style={labelStyle}>Address</label>
                 <input
                   style={inputStyle}
@@ -354,11 +361,11 @@ export default function RegisterPage() {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '10px',
-                marginBottom: '24px',
+                marginBottom: '22px',
                 padding: '14px',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface2)',
                 borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.06)',
+                border: '1px solid var(--border)',
               }}
             >
               <input
@@ -366,7 +373,7 @@ export default function RegisterPage() {
                 id="agreed"
                 checked={form.agreed}
                 onChange={(e) => update('agreed', e.target.checked)}
-                style={{ marginTop: '2px', cursor: 'pointer', accentColor: '#00bcd4' }}
+                style={{ marginTop: '3px', width: '18px', height: '18px', cursor: 'pointer', accentColor: '#00bcd4', flexShrink: 0 }}
               />
               <label
                 htmlFor="agreed"
@@ -377,12 +384,12 @@ export default function RegisterPage() {
               </label>
             </div>
 
-            {/* Register Action Button */}
             <button
               type="submit"
               disabled={loading}
               id="register-btn"
               data-testid="register-button"
+              className="touch-btn"
               style={{
                 width: '100%',
                 padding: '13px',
@@ -422,11 +429,7 @@ export default function RegisterPage() {
               )}
             </button>
 
-            <style>{`
-              @keyframes spin {
-                to { transform: rotate(360deg); }
-              }
-            `}</style>
+            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
             <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px', color: 'var(--text-muted)' }}>
               Already have an account?{' '}

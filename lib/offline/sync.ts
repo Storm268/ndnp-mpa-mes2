@@ -106,7 +106,6 @@ async function uploadPhotoBlobs(
   dataUris: string[],
   reportId: string
 ): Promise<string[]> {
-  const supabase = createClient()
   const urls: string[] = []
 
   for (let i = 0; i < dataUris.length; i++) {
@@ -114,17 +113,21 @@ async function uploadPhotoBlobs(
       const dataUri = dataUris[i]
       const res     = await fetch(dataUri)
       const blob    = await res.blob()
-      const path    = `offline/${reportId}-${i}.jpg`
 
-      const { data, error } = await supabase.storage
-        .from('report-photos')
-        .upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+      const formData = new FormData()
+      formData.append('files', blob, `offline-${reportId}-${i}.jpg`)
 
-      if (!error && data) {
-        const { data: urlData } = supabase.storage
-          .from('report-photos')
-          .getPublicUrl(data.path)
-        urls.push(urlData.publicUrl)
+      const uploadRes = await fetch('/api/reports/upload', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (uploadRes.ok) {
+        const json = (await uploadRes.json().catch(() => ({}))) as { urls?: string[] }
+        if (Array.isArray(json.urls) && json.urls.length > 0) {
+          urls.push(...json.urls)
+          continue
+        }
       }
     } catch {
       // If one photo fails, continue with the rest

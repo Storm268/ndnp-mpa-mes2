@@ -2,6 +2,7 @@
 // Uses jspdf + jspdf-autotable for client-side PDF generation
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { getIncidentTypeLabel } from '@/lib/incidents/categories'
 
 export type DateRange = { start: string; end: string }
 
@@ -168,10 +169,10 @@ export function generatePatrolReport(patrols: Record<string, unknown>[], range: 
   return doc
 }
 
-// ──── WILDLIFE & CITIZEN SCIENCE REPORT ──────────────────────────────
+// ──── WILDLIFE & PARK INCIDENTS REPORT ──────────────────────────────
 export function generateWildlifeReport(reports: Record<string, unknown>[], range: DateRange): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  addHeader(doc, 'Wildlife Sightings & Incident Report', range)
+  addHeader(doc, 'Wildlife Sightings & Park Incidents Report', range)
 
   const sightings  = reports.filter(r => r.report_type === 'wildlife_sighting')
   const incidents  = reports.filter(r => r.report_type === 'environmental_incident')
@@ -189,10 +190,10 @@ export function generateWildlifeReport(reports: Record<string, unknown>[], range
   const topSpecies = Object.entries(speciesMap).sort((a,b) => b[1]-a[1]).slice(0, 5)
 
   const yAfterStats = addSummaryTable(doc, 58, [
-    ['Total Citizen Science Reports',  reports.length],
-    ['Wildlife Sightings',             sightings.length],
-    ['Environmental Incidents',        incidents.length],
-    ['High-Severity Incidents (4-5)',  highSev],
+    ['Total Park Incidents & Sightings', reports.length],
+    ['Wildlife Sightings',               sightings.length],
+    ['Park Incidents',                   incidents.length],
+    ['High-Severity Park Incidents (4-5)', highSev],
     ['Validated / Approved',           approved],
     ['Pending Validation',             pending],
     ['Rejected / Declined',            rejected],
@@ -223,14 +224,14 @@ export function generateWildlifeReport(reports: Record<string, unknown>[], range
 
   const y2 = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
   doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...DARK)
-  doc.text('Environmental Incidents', 14, y2)
+  doc.text('Park Incidents', 14, y2)
 
   autoTable(doc, {
     startY: y2 + 4,
-    head: [['Date', 'Type', 'Severity', 'Description', 'GPS Lat', 'GPS Lng', 'Status']],
+    head: [['Date', 'Incident Type', 'Severity', 'Description', 'GPS Lat', 'GPS Lng', 'Status']],
     body: incidents.map(i => [
       new Date(i.created_at as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-      String(i.incident_type ?? 'Unknown'),
+      getIncidentTypeLabel(typeof i.incident_type === 'string' ? i.incident_type : null),
       `${i.severity ?? '?'}/5`,
       String(i.description ?? '—').slice(0, 50) + (String(i.description ?? '').length > 50 ? '...' : ''),
       typeof i.gps_lat === 'number' ? (i.gps_lat as number).toFixed(4) : '—',

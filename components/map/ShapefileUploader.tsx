@@ -87,9 +87,8 @@ export default function ShapefileUploader({ onDone }: Props) {
 
   const inputStyle: React.CSSProperties = {
     width:'100%', padding:'9px 12px',
-    background:'var(--surface2)', border:'1px solid var(--border)',
-    borderRadius:'7px', color:'var(--text)', fontSize:'14px', outline:'none', fontFamily:'inherit',
-    minHeight: '42px',
+    background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)',
+    borderRadius:'7px', color:'#e2f0f9', fontSize:'13px', outline:'none', fontFamily:'inherit',
   }
 
   return (
@@ -100,31 +99,28 @@ export default function ShapefileUploader({ onDone }: Props) {
         </div>
       )}
       {status && (
-        <div style={{ marginBottom:'12px', padding:'10px 14px', background:'rgba(0,188,212,0.08)', border:'1px solid rgba(0,188,212,0.2)', borderRadius:'8px', color:'var(--teal)', fontSize:'13px' }}>
+        <div style={{ marginBottom:'12px', padding:'10px 14px', background:'rgba(0,188,212,0.08)', border:'1px solid rgba(0,188,212,0.2)', borderRadius:'8px', color:'#00bcd4', fontSize:'13px' }}>
           {status}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-end mb-3">
-        <div>
-          <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'var(--text-dim)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Layer Name *</label>
+      <div style={{ display:'flex', flexWrap:'wrap', gap:'10px', alignItems:'end', marginBottom:'12px' }}>
+        <div style={{ flex:'1 1 220px' }}>
+          <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'#7aa3be', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Layer Name *</label>
           <input style={inputStyle} placeholder="e.g. Marine Reserve Boundary" value={layerName} onChange={e => setLayerName(e.target.value)} />
         </div>
-        <div className="flex items-end gap-4 sm:contents">
-          <div>
-            <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'var(--text-dim)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Color</label>
-            <input type="color" value={layerColor} onChange={e => setLayerColor(e.target.value)}
-              style={{ width:'48px', height:'42px', border:'1px solid var(--border)', borderRadius:'7px', cursor:'pointer', background:'none', padding:'2px' }} />
-          </div>
-          <div className="flex-1 sm:flex-initial">
-            <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'var(--text-dim)', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Opacity</label>
-            <div style={{ display:'flex', alignItems:'center', gap:'8px', minHeight: '42px' }}>
-              <input type="range" min="0.1" max="1" step="0.05" value={layerOpacity}
-                onChange={e => setLayerOpacity(parseFloat(e.target.value))}
-                className="flex-1 sm:w-[80px]"
-                style={{ accentColor: layerColor, cursor:'pointer' }} />
-              <span className="tabular-nums" style={{ fontSize:'12px', color:'var(--text-dim)', minWidth:'36px' }}>{Math.round(layerOpacity * 100)}%</span>
-            </div>
+        <div>
+          <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'#7aa3be', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Color</label>
+          <input type="color" value={layerColor} onChange={e => setLayerColor(e.target.value)}
+            style={{ width:'44px', height:'38px', border:'1px solid rgba(255,255,255,0.1)', borderRadius:'7px', cursor:'pointer', background:'none', padding:'2px' }} />
+        </div>
+        <div style={{ flex:'0 1 auto' }}>
+          <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'#7aa3be', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'5px' }}>Opacity</label>
+          <div style={{ display:'flex', alignItems:'center', gap:'6px', height:'38px' }}>
+            <input type="range" min="0.1" max="1" step="0.05" value={layerOpacity}
+              onChange={e => setLayerOpacity(parseFloat(e.target.value))}
+              style={{ width:'80px', accentColor: layerColor, cursor:'pointer' }} />
+            <span style={{ fontSize:'12px', color:'#7aa3be', minWidth:'32px' }}>{Math.round(layerOpacity * 100)}%</span>
           </div>
         </div>
       </div>
@@ -132,18 +128,18 @@ export default function ShapefileUploader({ onDone }: Props) {
       <input ref={fileRef} type="file" accept=".zip" style={{ display:'none' }} onChange={handleFile} />
       <button
         type="button"
+        className="touch-btn"
         onClick={() => {
           if (!layerName.trim()) { setError('Enter a layer name first.'); return }
           setError(''); fileRef.current?.click()
         }}
         disabled={uploading}
-        className="min-h-[44px] w-full sm:w-auto justify-center"
         style={{ padding:'10px 20px', background: uploading ? 'rgba(0,188,212,0.3)' : 'linear-gradient(135deg,#00bcd4,#0077a8)', border:'none', borderRadius:'8px', color:'#fff', fontSize:'13px', fontWeight:'700', cursor: uploading ? 'not-allowed' : 'pointer', fontFamily:'inherit', display:'flex', alignItems:'center', gap:'7px' }}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
         {uploading ? 'Processing…' : 'Select Shapefile ZIP'}
       </button>
-      <p style={{ marginTop:'8px', fontSize:'11px', color:'var(--text-muted)', lineHeight:'1.6' }}>
+      <p style={{ marginTop:'8px', fontSize:'11px', color:'#3d6b84', lineHeight:'1.6' }}>
         ZIP must contain .shp + .dbf + .shx files. Include .prj for automatic CRS reprojection. Max 50MB.
       </p>
     </div>

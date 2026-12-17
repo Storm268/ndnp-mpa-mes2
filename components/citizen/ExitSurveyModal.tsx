@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { completeExitSurvey, type ExitSurveySubmission, getVisitorProfile } from '@/lib/visitor/store'
+import { useDevice } from '@/lib/device'
 import { Star, Check, Sparkles, X, Heart, ShieldCheck } from 'lucide-react'
 
 interface ExitSurveyModalProps {
@@ -23,6 +24,7 @@ const WILDLIFE_OPTIONS = [
 ]
 
 export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSurveyModalProps) {
+  const { isPhone } = useDevice()
   const [step, setStep] = useState(1)
   const [rating, setRating] = useState(5)
   const [selectedWildlife, setSelectedWildlife] = useState<string[]>([])
@@ -61,21 +63,40 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-2.5 sm:p-5"
       style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1750,
         background: 'rgba(0,0,0,0.7)',
         backdropFilter: 'blur(6px)',
+        display: 'flex',
+        alignItems: isPhone ? 'flex-end' : 'center',
+        justifyContent: 'center',
+        padding: isPhone ? 0 : '20px',
       }}
     >
       <div
-        className="w-full max-w-[500px] max-h-[92dvh] flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]"
-        style={{ boxShadow: '0 25px 50px rgba(0,0,0,0.3)' }}
+        className={isPhone ? 'pb-safe' : undefined}
+        style={{
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: isPhone ? '18px 18px 0 0' : '18px',
+          maxWidth: '500px',
+          width: '100%',
+          maxHeight: isPhone ? '90dvh' : undefined,
+          overflowY: isPhone ? 'auto' : 'hidden',
+          boxShadow: '0 25px 50px rgba(0,0,0,0.3)',
+        }}
       >
         {/* Header */}
         <div
-          className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between shrink-0"
           style={{
+            padding: '16px 20px',
             background: 'linear-gradient(135deg, rgba(0,188,212,0.12), rgba(0,119,168,0.15))',
+            borderBottom: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -104,8 +125,13 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
           </div>
           <button
             onClick={onClose}
-            aria-label="Close survey"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--text-muted)] cursor-pointer bg-transparent border-0"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              cursor: 'pointer',
+              fontSize: '20px',
+            }}
           >
             <X size={18} />
           </button>
@@ -152,7 +178,7 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto flex-1">
+          <form onSubmit={handleSubmit} style={{ padding: '20px' }}>
             {/* Step 1: Overall Visit Rating */}
             {step === 1 && (
               <div>
@@ -231,7 +257,7 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
                   Tap all species you observed in the bays, trails, or snorkel zones.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto mb-5">
+                <div style={{ display: 'grid', gridTemplateColumns: isPhone ? '1fr' : '1fr 1fr', gap: '8px', maxHeight: '240px', overflowY: 'auto', marginBottom: '20px' }}>
                   {WILDLIFE_OPTIONS.map((w) => {
                     const active = selectedWildlife.includes(w.id)
                     return (
@@ -239,7 +265,6 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
                         key={w.id}
                         type="button"
                         onClick={() => toggleWildlife(w.id)}
-                        className="min-h-[44px]"
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -263,15 +288,18 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
                   })}
                 </div>
 
-                <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5">
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] cursor-pointer"
                     style={{
                       background: 'var(--surface2)',
                       color: 'var(--text-dim)',
                       border: '1px solid var(--border)',
+                      borderRadius: '8px',
+                      padding: '10px 16px',
+                      fontSize: '13px',
+                      cursor: 'pointer',
                     }}
                   >
                     ← Back
@@ -279,8 +307,16 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-lg text-[13px] font-bold text-white border-0 cursor-pointer"
-                    style={{ background: 'var(--teal)' }}
+                    style={{
+                      background: 'var(--teal)',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '10px 20px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
                   >
                     Next: Cleanliness & Notes →
                   </button>
@@ -339,24 +375,36 @@ export default function ExitSurveyModal({ isOpen, onClose, onCompleted }: ExitSu
                   />
                 </div>
 
-                <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5">
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-[13px] cursor-pointer"
                     style={{
                       background: 'var(--surface2)',
                       color: 'var(--text-dim)',
                       border: '1px solid var(--border)',
+                      borderRadius: '8px',
+                      padding: '10px 16px',
+                      fontSize: '13px',
+                      cursor: 'pointer',
                     }}
                   >
                     ← Back
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[44px] sm:min-h-[38px] px-6 py-2 rounded-lg text-[13px] font-extrabold text-white border-0 cursor-pointer flex items-center justify-center gap-1.5"
                     style={{
                       background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '10px 24px',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
                       boxShadow: '0 4px 12px rgba(0,188,212,0.3)',
                     }}
                   >

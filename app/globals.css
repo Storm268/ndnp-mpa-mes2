@@ -115,7 +115,6 @@ html {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
-  max-width: 100%;
   transition: background-color 200ms ease, color 200ms ease;
 }
 
@@ -123,10 +122,10 @@ body {
   background-color: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   overflow-x: clip;
-  max-width: 100%;
   transition: background-color 200ms ease, color 200ms ease;
 }
 
@@ -172,6 +171,7 @@ html.dark body {
 
 * {
   border-color: var(--border);
+  box-sizing: border-box;
 }
 
 /* Native form elements dark/light scheme sync */
@@ -227,6 +227,10 @@ html.default select {
   letter-spacing: -0.03em;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;
@@ -268,6 +272,148 @@ html.default select {
   50% { opacity: 1; }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   DEVICE-ADAPTIVE LAYOUT & RESPONSIVE SYSTEM (phone / tablet / laptop)
+   ═══════════════════════════════════════════════════════════════ */
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px);
+}
+
+.app-page {
+  padding: 28px 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.app-page-narrow {
+  padding: 28px 32px;
+  max-width: 780px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.touch-btn {
+  min-height: 40px;
+}
+
+.responsive-table-desktop {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.responsive-cards-mobile {
+  display: none;
+}
+
+[data-device="phone"] .responsive-table-desktop {
+  display: none !important;
+}
+
+[data-device="phone"] .responsive-cards-mobile {
+  display: flex !important;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Tablet layout adjustments */
+[data-device="tablet"] .app-page,
+[data-device="tablet"] .app-page-narrow {
+  padding: 20px 24px;
+}
+
+[data-device="tablet"] .form-grid-3 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+[data-device="tablet"] .touch-btn {
+  min-height: 44px;
+}
+
+/* Phone layout adjustments */
+[data-device="phone"] .app-page,
+[data-device="phone"] .app-page-narrow {
+  padding: 16px;
+}
+
+[data-device="phone"] .stat-value {
+  font-size: 1.65rem;
+}
+
+[data-device="phone"] .form-grid-2,
+[data-device="phone"] .form-grid-3 {
+  grid-template-columns: 1fr;
+}
+
+[data-device="phone"] .touch-btn {
+  min-height: 44px;
+}
+
+/* Prevent iOS/Android Safari input auto-zoom while preserving desktop compactness */
+[data-device="phone"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+[data-device="phone"] select,
+[data-device="phone"] textarea {
+  font-size: 16px !important;
+}
+
+/* CSS fallback when SSR renders before device hydration */
+@media (max-width: 767px) {
+  .app-page,
+  .app-page-narrow {
+    padding: 16px;
+  }
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-page,
+  .app-page-narrow {
+    padding: 20px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LEAFLET STACKING ISOLATION & MARKER STYLING
+   Ensures Leaflet panes (z: 200-1000) NEVER escape above Sidebar/Drawer/Header
+   ═══════════════════════════════════════════════════════════════ */
+
+.map-shell-root {
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+}
+
+.leaflet-container {
+  z-index: 0 !important;
+  isolation: isolate !important;
+}
+
 /* Leaflet custom map icon reset to prevent default white box/borders */
 .leaflet-div-icon.custom-map-icon,
 .custom-map-icon {
@@ -292,57 +438,3 @@ html.default select {
   border: none;
   outline: none;
 }
-
-/* Keep Leaflet internal panes (200-1000) scoped inside isolated map containers */
-.leaflet-container {
-  z-index: 0 !important;
-  isolation: isolate !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   RESPONSIVE LAYOUT & MOBILE ERGONOMICS
-   ═══════════════════════════════════════════════════════════════ */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.app-page {
-  width: 100%;
-  max-width: 1200px;
-  padding: 16px 16px 24px;
-}
-
-@media (min-width: 768px) {
-  .app-page {
-    padding: 28px 32px;
-  }
-}
-
-/* Prevent iOS Safari zoom on input focus & ensure crisp touch ergonomics */
-@media (max-width: 767px) {
-  input[type="text"],
-  input[type="email"],
-  input[type="password"],
-  input[type="number"],
-  input[type="date"],
-  input[type="tel"],
-  input[type="search"],
-  select,
-  textarea {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-

@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { FormShell, FieldGroup, Field, inputStyle } from '@/components/forms/FormShell'
 import { GPSCapture, RatingSlider } from '@/components/forms/GPSCapture'
 import { audit } from '@/lib/audit/log-action'
+import { DEFAULT_NDNP_HERITAGE_SITES, type HeritageSiteOption } from '@/lib/heritage/sites'
 
 const STRUCTURAL_ELEMENTS = [
   { key: 'walls', label: 'Walls / Facades' },
@@ -21,7 +22,8 @@ const ISSUE_TYPES = [
 ]
 
 export default function HeritageForm() {
-  const [sites, setSites] = useState<{id: string; site_code: string; name: string}[]>([])
+  const [sites, setSites] = useState<HeritageSiteOption[]>(DEFAULT_NDNP_HERITAGE_SITES)
+  const [usingFallbackSites, setUsingFallbackSites] = useState(false)
   const [site_id, setSiteId] = useState('')
   const [assessorName, setAssessorName] = useState('')
   const [overallRating, setOverallRating] = useState(0)
@@ -33,8 +35,25 @@ export default function HeritageForm() {
   const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [submitError, setSubmitError] = useState<string | null>(null)
 
   useEffect(() => {
-    createClient().from('heritage_sites').select('id, site_code, name').eq('is_active', true).order('site_code')
-      .then(({ data }) => setSites(data ?? []))
+    let active = true
+    createClient()
+      .from('heritage_sites')
+      .select('id, site_code, name')
+      .eq('is_active', true)
+      .order('site_code')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (!error && Array.isArray(data) && data.length > 0) {
+          setSites(data)
+          setUsingFallbackSites(false)
+        } else {
+          setSites(DEFAULT_NDNP_HERITAGE_SITES)
+          setUsingFallbackSites(true)
+        }
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   function toggleIssue(issue: string) {
@@ -59,6 +78,24 @@ export default function HeritageForm() {
     const sb = createClient()
     const { data: { user } } = await sb.auth.getUser()
     if (!user) { setSubmitError('Not logged in'); setLoading(false); return }
+
+    // If database heritage_sites table is unseeded, attempt to upsert the selected starter site first
+    const selectedSite = sites.find((s) => s.id === site_id)
+    if (usingFallbackSites && selectedSite) {
+      await sb.from('heritage_sites').upsert(
+        {
+          id: selectedSite.id,
+          site_code: selectedSite.site_code,
+          name: selectedSite.name,
+          site_type: selectedSite.site_type ?? 'historic_site',
+          lat: selectedSite.lat ?? parseFloat(gpsLat),
+          lng: selectedSite.lng ?? parseFloat(gpsLng),
+          is_active: true,
+        },
+        { onConflict: 'site_code', ignoreDuplicates: true }
+      )
+    }
+
     const { data: inserted, error } = await sb.from('heritage_assessments').insert({
       site_id, assessor_id: user.id, assessor_name: assessorName.trim(),
       overall_condition: overallRating,
@@ -78,9 +115,18 @@ export default function HeritageForm() {
   return (
     <FormShell title="Heritage Condition Assessment" subtitle="Rate structural elements, identify issues, and document conservation status of heritage sites" frId="FR-FORM-03" onSubmit={onSubmit} loading={loading} success={success} error={submitError}>
       <FieldGroup title="Site & Assessor">
-        <Field label="Heritage Site" required error={errors.site_id}>
+        <Field
+          label="Heritage Site"
+          required
+          error={errors.site_id}
+          hint={
+            usingFallbackSites
+              ? 'Showing preloaded NDNP UNESCO heritage site list (run the heritage_sites seed migration to sync with database).'
+              : undefined
+          }
+        >
           <select value={site_id} onChange={e => setSiteId(e.target.value)}
-            style={{ width: '100%', minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', padding: '10px 12px', fontSize: '0.9rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const }}>
+            style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '7px', padding: '9px 12px', fontSize: '0.875rem', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' as const }}>
             <option value="">Select heritage site…</option>
             {sites.map(s => <option key={s.id} value={s.id}>{s.site_code} — {s.name}</option>)}
           </select>
@@ -100,7 +146,7 @@ export default function HeritageForm() {
       </FieldGroup>
 
       <FieldGroup title="Structural Element Ratings">
-        {errors.elements && <div style={{ fontSize: '0.72rem', color: '#ef4444', marginBottom: '10px' }}>{errors.elements}</div>}
+        {errors.elements && <div style={{ fontSize: '0.72rem', color: '#fca5a5', marginBottom: '10px' }}>{errors.elements}</div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {STRUCTURAL_ELEMENTS.map(el => (
             <div key={el.key}>
@@ -111,13 +157,12 @@ export default function HeritageForm() {
       </FieldGroup>
 
       <FieldGroup title="Issues Identified">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: '8px' }}>
           {ISSUE_TYPES.map(issue => (
-            <label key={issue} className="min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer text-xs transition-colors"
-              style={{ background: selectedIssues.includes(issue) ? 'rgba(245,158,11,0.1)' : 'var(--surface)', border: `1px solid ${selectedIssues.includes(issue) ? 'rgba(245,158,11,0.4)' : 'var(--border)'}`, color: selectedIssues.includes(issue) ? '#f59e0b' : 'var(--text)' }}>
+            <label key={issue} className="touch-btn" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', background: selectedIssues.includes(issue) ? 'rgba(245,158,11,0.1)' : 'var(--surface)', border: `1px solid ${selectedIssues.includes(issue) ? 'rgba(245,158,11,0.4)' : 'var(--border)'}`, borderRadius: '6px', cursor: 'pointer', fontSize: '0.78rem', color: selectedIssues.includes(issue) ? '#f59e0b' : 'var(--text)', transition: 'all 150ms' }}>
               <input type="checkbox" checked={selectedIssues.includes(issue)} onChange={() => toggleIssue(issue)}
                 style={{ accentColor: '#f59e0b', width: '16px', height: '16px', flexShrink: 0 }} />
-              {issue}
+              <span>{issue}</span>
             </label>
           ))}
         </div>

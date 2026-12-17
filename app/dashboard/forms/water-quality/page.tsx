@@ -76,7 +76,23 @@ export default function WaterQualityForm() {
   const complianceColor = { pass: '#22c55e', warning: '#f59e0b', fail: '#ef4444', '': 'var(--text-muted)' }[autoCompliance]
 
   return (
-    <FormShell title="Water Quality" subtitle="Record in-situ parameters, sample identifiers, and chain of custody for water quality stations" frId="FR-FORM-05" onSubmit={onSubmit} loading={loading} success={success} error={submitError}>
+    <FormShell title="Water Quality" subtitle="Record periodic manual in-situ parameters, sample identifiers, and chain of custody for water quality stations" frId="FR-FORM-05" onSubmit={onSubmit} loading={loading} success={success} error={submitError}>
+      <div
+        style={{
+          padding: '11px 14px',
+          borderRadius: '8px',
+          background: 'rgba(14,165,233,0.08)',
+          border: '1px solid rgba(14,165,233,0.28)',
+          marginBottom: '16px',
+          fontSize: '0.76rem',
+          color: 'var(--text-dim)',
+          lineHeight: 1.5,
+        }}
+      >
+        <strong style={{ color: '#0ea5e9' }}>Manual Field Sample Mode:</strong>{' '}
+        Based on periodic manual field samples. Automated continuous exceedance alerts require live telemetry stations (SIM/router/base station hardware) and are not currently active.
+      </div>
+
       <FieldGroup title="Station & Sampling Info">
         <Field label="Monitoring Station" required error={errors.stationId}>
           <select value={stationId} onChange={e => setStationId(e.target.value)} style={selectStyle}>
@@ -84,7 +100,7 @@ export default function WaterQualityForm() {
             {stations.map(s => <option key={s.id} value={s.id}>{s.station_code} — {s.name}</option>)}
           </select>
         </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="form-grid-2">
           <Field label="Sample Bottle ID">
             <input value={sampleBottleId} onChange={e => setSampleBottleId(e.target.value)} style={inputStyle} placeholder="e.g. WQ-2024-001" />
           </Field>
@@ -98,14 +114,14 @@ export default function WaterQualityForm() {
       </FieldGroup>
 
       <FieldGroup title="In-Situ Parameters">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="form-grid-3">
           <Field label="pH (0–14)" error={errors.ph} hint="Acceptable: 7.8–8.4">
             <input type="number" step="0.01" min="0" max="14" value={ph} onChange={e => setPh(e.target.value)} style={inputStyle} placeholder="e.g. 8.1" />
           </Field>
           <Field label="DO (mg/L)" error={errors.doMgl} hint="Acceptable: ≥5 mg/L">
             <input type="number" step="0.1" min="0" max="20" value={doMgl} onChange={e => setDoMgl(e.target.value)} style={inputStyle} placeholder="e.g. 6.8" />
           </Field>
-          <Field label="Temperature (°C)" error={errors.tempC} hint="Alert if &gt;30°C">
+          <Field label="Temperature (°C)" error={errors.tempC} hint="Threshold flag if &gt;30°C">
             <input type="number" step="0.1" min="-5" max="50" value={tempC} onChange={e => setTempC(e.target.value)} style={inputStyle} placeholder="e.g. 27.5" />
           </Field>
           <Field label="Salinity (ppt)">
@@ -114,11 +130,11 @@ export default function WaterQualityForm() {
           <Field label="Turbidity (NTU)">
             <input type="number" step="0.1" value={turbidityNtu} onChange={e => setTurbidityNtu(e.target.value)} style={inputStyle} placeholder="e.g. 2.5" />
           </Field>
-          <Field label="Compliance Status">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '44px' }}>
+          <Field label="Manual Sample Threshold Flag">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '38px' }}>
               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: complianceColor, flexShrink: 0 }} />
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: complianceColor, textTransform: 'capitalize' }}>
-                {autoCompliance || 'Enter parameters above'}
+                {autoCompliance ? `Manual ${autoCompliance}` : 'Enter parameters above'}
               </span>
             </div>
           </Field>

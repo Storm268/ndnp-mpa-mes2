@@ -5,11 +5,11 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { signOutAndRedirect } from '@/lib/supabase/auth-helpers'
 import { ThemeToggle } from '@/components/theme-toggle'
-import InteractiveMapLoader from '@/components/citizen/InteractiveMapLoader'
-import GeofenceAlertBanner from '@/components/citizen/GeofenceAlertBanner'
+import MapLoader from '@/components/map/MapLoader'
 import ExitSurveyModal from '@/components/citizen/ExitSurveyModal'
 import { PWAInstallButton } from '@/components/pwa/PWAInstallButton'
 import { useOffline } from '@/lib/offline/useOffline'
+import { useDevice } from '@/lib/device'
 import {
   UNESCO_HERITAGE_SITES,
   CARIBBEAN_MARINE_SPECIES,
@@ -77,6 +77,7 @@ interface CitizenPortalViewProps {
 
 export default function CitizenPortalView({ isDashboard = false }: CitizenPortalViewProps) {
   const { isOnline, pendingCount, isSyncing, triggerSync } = useOffline()
+  const { isPhone, isTablet } = useDevice()
   const [activeTab, setActiveTab] = useState<PortalTab>('map')
   const [user, setUser] = useState<{ email: string; full_name: string; role?: string } | null>(null)
   const [visitorProfile, setVisitorProfile] = useState<VisitorProfile | null>(null)
@@ -197,38 +198,54 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
     >
       {/* Top Header */}
       <header
-        className="border-b border-[var(--border)] px-3 py-2.5 md:px-6 md:py-0 md:min-h-[60px] flex flex-wrap items-center justify-between gap-2 sticky top-0 z-40 shrink-0"
         style={{
+          borderBottom: '1px solid var(--border)',
+          padding: isPhone ? '8px 12px' : isTablet ? '0 18px' : '0 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          minHeight: isPhone ? '54px' : '60px',
           background: 'var(--header-bg)',
           backdropFilter: 'blur(12px)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 1200,
+          flexShrink: 0,
+          gap: '8px',
         }}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <Link href="/" className="flex items-center gap-2 no-underline shrink-0">
+        <div style={{ display: 'flex', alignItems: 'center', gap: isPhone ? '8px' : '12px', minWidth: 0 }}>
+          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
             <div
               style={{
-                width: '30px',
-                height: '30px',
+                width: '32px',
+                height: '32px',
                 borderRadius: '8px',
                 background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              <Sparkles size={16} color="#ffffff" />
+              <Sparkles size={18} color="#ffffff" />
             </div>
-            <span className="hidden sm:inline text-[13px] text-[var(--text-muted)] font-semibold">NDNP Marine Sanctuary</span>
+            {!isPhone && (
+              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>NDNP Marine Sanctuary</span>
+            )}
           </Link>
-          <span className="hidden sm:inline text-[var(--border2)]">/</span>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[13px] sm:text-[14px] text-[var(--text)] font-bold truncate">Citizen Portal</span>
-            {!isOnline ? (
+          {!isPhone && <span style={{ color: 'var(--border2)' }}>/</span>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: isPhone ? '13px' : '14px', color: 'var(--text)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+              Citizen Portal
+            </span>
+            {!isOnline && (
               <span
                 style={{
                   fontSize: '10px',
                   fontWeight: 800,
-                  padding: '2px 7px',
+                  padding: '2px 8px',
                   borderRadius: '12px',
                   background: 'rgba(245,158,11,0.15)',
                   color: '#fbbf24',
@@ -241,108 +258,137 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                 <WifiOff size={10} />
                 OFFLINE
               </span>
-            ) : (
-              <span
-                className="hidden sm:inline-block"
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  background: 'rgba(0,188,212,0.12)',
-                  color: 'var(--teal)',
-                  border: '1px solid rgba(0,188,212,0.3)',
-                }}
-              >
-                UNLOCKED
-              </span>
             )}
           </div>
         </div>
 
         {/* Header Right Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+        <div style={{ display: 'flex', alignItems: 'center', gap: isPhone ? '6px' : '10px', flexWrap: 'wrap' }}>
           <Link
             href="/report"
-            className="min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-white text-xs font-bold no-underline inline-flex items-center gap-1.5"
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 14px',
+              borderRadius: '8px',
               background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+              color: '#ffffff',
+              fontSize: '12px',
+              fontWeight: 700,
+              textDecoration: 'none',
               boxShadow: '0 2px 8px rgba(239,68,68,0.3)',
             }}
           >
             <Camera size={14} />
-            <span className="hidden xs:inline sm:inline">New Report</span>
-            <span className="xs:hidden sm:hidden">Report</span>
+            <span>New Report</span>
           </Link>
 
           <button
             onClick={() => setShowSurvey(true)}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '8px',
               background: 'var(--surface2)',
               border: '1px solid var(--border)',
               color: 'var(--text)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
             <Star size={14} color="#f59e0b" />
-            <span className="hidden sm:inline">Exit Survey</span>
+            <span>Exit Survey</span>
           </button>
 
-          <div className="hidden sm:block">
-            <PWAInstallButton />
-          </div>
+          <PWAInstallButton />
 
           <ThemeToggle />
 
           {user ? (
             <>
-              <div
-                className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs"
-                style={{
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-dim)',
-                }}
-              >
-                <User size={13} color="var(--teal)" />
-                <span className="max-w-[140px] truncate">{user.full_name}</span>
-              </div>
+              {!isPhone && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    color: 'var(--text-dim)',
+                    marginLeft: '4px',
+                  }}
+                >
+                  <User size={13} color="var(--teal)" />
+                  <span>{user.full_name}</span>
+                </div>
+              )}
 
               <button
                 onClick={handleSignOut}
                 title="Sign out of account"
-                className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                className="touch-btn"
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: isPhone ? '6px 10px' : '7px 12px',
+                  borderRadius: '8px',
                   background: 'var(--surface2)',
                   border: '1px solid var(--border)',
                   color: 'var(--text)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
                 }}
               >
                 <LogOut size={13} />
-                <span className="hidden sm:inline">Sign Out</span>
+                {!isPhone && <span>Sign Out</span>}
               </button>
             </>
           ) : (
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Link
                 href="/login"
-                className="min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-white text-xs font-bold no-underline inline-flex items-center"
-                style={{ background: 'linear-gradient(135deg, #00bcd4, #0077a8)' }}
-              >
-                <span className="hidden sm:inline">Citizen &amp; Staff Sign In</span>
-                <span className="sm:hidden">Sign In</span>
-              </Link>
-              <Link
-                href="/register"
-                className="hidden sm:inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold no-underline"
+                className="touch-btn"
                 style={{
-                  background: 'var(--surface2)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
+                  padding: '7px 12px',
+                  borderRadius: '8px',
+                  background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
+                  color: '#ffffff',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                 }}
               >
-                Register
+                {isPhone ? 'Sign In' : 'Citizen & Staff Sign In'}
               </Link>
+              {!isPhone && (
+                <Link
+                  href="/register"
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '8px',
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Register
+                </Link>
+              )}
             </div>
           )}
 
@@ -350,33 +396,49 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
           <Link
             href="/"
             title="Exit Citizen Portal to Main Site"
-            className="min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold no-underline inline-flex items-center gap-1"
+            className="touch-btn"
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: isPhone ? '6px 10px' : '7px 14px',
+              borderRadius: '8px',
               background: 'rgba(239, 68, 68, 0.1)',
               border: '1px solid rgba(239, 68, 68, 0.3)',
               color: '#ef4444',
+              fontSize: '12px',
+              fontWeight: 700,
+              textDecoration: 'none',
+              transition: 'background 0.15s ease',
             }}
           >
             <ChevronLeft size={14} />
-            <span className="hidden sm:inline">Exit</span>
+            <span>Exit</span>
           </Link>
         </div>
       </header>
 
-      {/* Geofence Live Alert Bar */}
-      <GeofenceAlertBanner />
-
       {/* Tabs Navigation Bar */}
       <div
-        className="border-b border-[var(--border)] bg-[var(--surface)] px-2 sm:px-6 flex items-center justify-between overflow-x-auto shrink-0"
+        style={{
+          borderBottom: '1px solid var(--border)',
+          background: 'var(--surface)',
+          padding: isPhone ? '0 12px' : '0 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          flexShrink: 0,
+        }}
       >
-        <div className="flex gap-1">
+        <div style={{ display: 'flex', gap: '4px' }}>
           {[
-            { id: 'map', label: 'Interactive Marine & Trail Map', shortLabel: 'Marine Map', icon: MapIcon, badge: 'Full Access' },
-            ...(user ? [{ id: 'reports', label: 'My Reports & Submissions', shortLabel: 'My Reports', icon: Camera, count: reports.length }] : []),
-            { id: 'guides', label: 'Heritage & Marine Guides', shortLabel: 'Guides', icon: Landmark },
-            { id: 'geofence', label: 'Sanctuary Geofence & Rules', shortLabel: 'Rules', icon: Shield },
-            { id: 'pass', label: 'Digital Conservation Pass', shortLabel: 'Pass', icon: QrCode },
+            { id: 'map', label: isPhone ? 'Park Map' : 'Park GIS Map', icon: MapIcon },
+            ...(user ? [{ id: 'reports', label: isPhone ? 'Reports' : 'My Reports & Submissions', icon: Camera, count: reports.length }] : []),
+            { id: 'guides', label: isPhone ? 'Guides' : 'Heritage & Marine Guides', icon: Landmark },
+            { id: 'geofence', label: isPhone ? 'Zones' : 'Sanctuary Zoning & Rules', icon: Shield },
+            { id: 'pass', label: isPhone ? 'Pass' : 'Digital Conservation Pass', icon: QrCode },
           ].map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
@@ -384,31 +446,24 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as PortalTab)}
-                className="min-h-[44px] flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 bg-transparent border-0 text-xs sm:text-[13px] cursor-pointer whitespace-nowrap"
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '12px 16px',
+                  background: 'none',
+                  border: 'none',
                   borderBottom: isActive ? '2px solid var(--teal)' : '2px solid transparent',
                   color: isActive ? 'var(--teal)' : 'var(--text-dim)',
                   fontWeight: isActive ? 700 : 500,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 120ms',
                 }}
               >
                 <Icon size={16} />
-                <span className="hidden md:inline">{tab.label}</span>
-                <span className="md:hidden">{tab.shortLabel}</span>
-                {tab.badge && (
-                  <span
-                    className="hidden lg:inline-block"
-                    style={{
-                      fontSize: '10px',
-                      background: 'rgba(0,188,212,0.15)',
-                      color: 'var(--teal)',
-                      padding: '1px 6px',
-                      borderRadius: '10px',
-                      fontWeight: 700,
-                    }}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
+                <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span
                     style={{
@@ -428,36 +483,64 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
           })}
         </div>
 
-        <div className="hidden lg:flex items-center gap-2.5 py-1.5 shrink-0">
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>GPS Geofence:</span>
-          <span
-            style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              color: '#10b981',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
-            Active
-          </span>
-        </div>
+        {!isPhone && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0', flexShrink: 0 }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>GPS Geofence:</span>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: '#10b981',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
+              Active
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Main Tab Content */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
-        {/* 1. MAP TAB (UNLOCKED) */}
+        {/* 1. MAP TAB */}
         {activeTab === 'map' && (
-          <div className="relative flex-1 w-full h-full flex flex-col min-h-[440px] sm:min-h-[560px] md:min-h-[600px]">
+          <div
+            className="map-shell-root"
+            style={{
+              flex: 1,
+              width: '100%',
+              height: isPhone ? 'calc(100dvh - 170px)' : 'calc(100vh - 150px)',
+              minHeight: isPhone ? '440px' : '580px',
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative',
+            }}
+          >
             <div
-              className="hidden md:flex items-center gap-2 absolute top-3 right-3 z-[25] rounded-lg px-3 py-1.5 border border-[var(--border)] bg-[var(--surface)]"
-              style={{ boxShadow: 'var(--card-shadow)' }}
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                zIndex: 25,
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: isPhone ? '5px 10px' : '6px 12px',
+                boxShadow: 'var(--card-shadow)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
             >
-              <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>Citizen Mode:</span>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: '#10b981' }}>Full Access Unlocked</span>
-              <span style={{ color: 'var(--border2)' }}>|</span>
+              {!isPhone && (
+                <>
+                  <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>Citizen Mode</span>
+                  <span style={{ color: 'var(--border2)' }}>|</span>
+                </>
+              )}
               <Link
                 href="/report"
                 style={{
@@ -471,32 +554,40 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                 }}
               >
                 <Camera size={12} />
-                <span>Log Sighting on Map</span>
+                <span>Log Sighting</span>
               </Link>
             </div>
-            <InteractiveMapLoader />
+            <MapLoader isCitizenView />
           </div>
         )}
 
         {/* 2. MY REPORTS & SUBMISSIONS TAB */}
         {activeTab === 'reports' && (
-          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-8 max-w-[1000px] mx-auto w-full">
+          <div className="app-page" style={{ flex: 1, overflowY: 'auto', maxWidth: '1000px' }}>
             {/* Header + Stats */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-3.5">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '14px' }}>
               <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text)] mb-1">
-                  Citizen Incident &amp; Wildlife Reports
+                <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>
+                  Park Incident &amp; Wildlife Reports
                 </h1>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                  Review your citizen science contributions and environmental incident submissions in Nelson&apos;s Dockyard.
+                  Review your Park Incident reports and wildlife sighting submissions in Nelson&apos;s Dockyard.
                 </p>
               </div>
 
               <Link
                 href="/report"
-                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[10px] text-white text-[13px] font-bold no-underline"
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 20px',
+                  borderRadius: '10px',
                   background: 'linear-gradient(135deg, #00bcd4, #0077a8)',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
                   boxShadow: '0 4px 14px rgba(0,188,212,0.3)',
                 }}
               >
@@ -506,7 +597,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-7 tabular-nums">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '12px', marginBottom: '24px' }}>
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', boxShadow: 'var(--card-shadow)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '4px' }}>Total Reports</div>
                 <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--teal)' }}>{reports.length}</div>
@@ -604,15 +695,20 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                 {filteredReports.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-col sm:grid sm:grid-cols-[1fr_auto] gap-3 sm:gap-4 items-start rounded-xl p-4 sm:px-5 sm:py-4"
                     style={{
                       background: 'var(--surface)',
                       border: '1px solid var(--border)',
+                      borderRadius: '12px',
+                      padding: isPhone ? '14px 16px' : '16px 20px',
                       boxShadow: 'var(--card-shadow)',
+                      display: 'grid',
+                      gridTemplateColumns: isPhone ? '1fr' : '1fr auto',
+                      gap: '12px',
+                      alignItems: 'start',
                     }}
                   >
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                         <h4 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
                           {r.title}
                         </h4>
@@ -645,7 +741,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                         )}
                       </div>
 
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', gap: '8px' }}>
                         <span>Type: <strong>{r.report_type.replace(/_/g, ' ')}</strong></span>
                         <span>•</span>
                         <span>{new Date(r.created_at).toLocaleDateString()}</span>
@@ -656,7 +752,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                       </p>
                     </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border)] w-full sm:w-auto">
+                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
                       <span
                         style={{
                           padding: '4px 12px',
@@ -682,10 +778,10 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
 
         {/* 3. HERITAGE & MARINE GUIDES TAB */}
         {activeTab === 'guides' && (
-          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-8 max-w-[1100px] mx-auto w-full">
+          <div className="app-page" style={{ flex: 1, overflowY: 'auto', maxWidth: '1100px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '14px' }}>
               <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text)] mb-1">
+                <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>
                   Field Guides &amp; Marine Biodiversity
                 </h1>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -697,7 +793,6 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
               <div style={{ display: 'flex', background: 'var(--surface2)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                 <button
                   onClick={() => setSelectedGuideType('heritage')}
-                  className="min-h-[38px] sm:min-h-[32px]"
                   style={{
                     padding: '6px 14px',
                     borderRadius: '6px',
@@ -713,7 +808,6 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                 </button>
                 <button
                   onClick={() => setSelectedGuideType('species')}
-                  className="min-h-[38px] sm:min-h-[32px]"
                   style={{
                     padding: '6px 14px',
                     borderRadius: '6px',
@@ -732,7 +826,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
 
             {/* Heritage Sites Section */}
             {selectedGuideType === 'heritage' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: '16px' }}>
                 {UNESCO_HERITAGE_SITES.map((site) => (
                   <div
                     key={site.id}
@@ -829,7 +923,7 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
 
             {/* Marine Species Section */}
             {selectedGuideType === 'species' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: '16px' }}>
                 {CARIBBEAN_MARINE_SPECIES.map((species) => (
                   <div
                     key={species.id}
@@ -947,15 +1041,15 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
 
         {/* 4. SANCTUARY GEOFENCE & RULES TAB */}
         {activeTab === 'geofence' && (
-          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-8 max-w-[1000px] mx-auto w-full">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text)] mb-1">
+          <div className="app-page" style={{ flex: 1, overflowY: 'auto', maxWidth: '1000px' }}>
+            <h1 style={{ fontSize: isPhone ? '1.3rem' : '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>
               Sanctuary Zoning &amp; Environmental Regulations
             </h1>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>
               Nelson&apos;s Dockyard National Park enforces strict marine spatial planning bylaws to safeguard coral colonies and historic marine artefacts.
             </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5 mb-8">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px', marginBottom: '28px' }}>
               {/* Zone 1 */}
               <div style={{ background: 'var(--surface)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '14px', padding: '20px', boxShadow: 'var(--card-shadow)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
@@ -1015,23 +1109,26 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
 
         {/* 5. DIGITAL CONSERVATION PASS TAB */}
         {activeTab === 'pass' && (
-          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-8 max-w-[800px] mx-auto w-full">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text)] mb-1">
+          <div className="app-page" style={{ flex: 1, overflowY: 'auto', maxWidth: '800px' }}>
+            <h1 style={{ fontSize: isPhone ? '1.3rem' : '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>
               Digital Conservation Steward Pass
             </h1>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>
               Your electronic park credential supporting marine preservation and citizen science verification.
             </p>
 
             <div
-              className="p-5 sm:p-7 rounded-2xl max-w-[480px] mx-auto mb-8"
               style={{
                 background: 'linear-gradient(135deg, rgba(0, 188, 212, 0.12), rgba(0, 119, 168, 0.2))',
                 border: '1px solid rgba(0, 188, 212, 0.35)',
+                borderRadius: '16px',
+                padding: isPhone ? '18px' : '28px',
                 boxShadow: 'var(--card-shadow)',
+                maxWidth: '480px',
+                margin: '0 auto 28px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div
                     style={{
@@ -1093,20 +1190,26 @@ export default function CitizenPortalView({ isDashboard = false }: CitizenPortal
                 <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text)' }}>
                   {user?.full_name || 'Guest Citizen Steward'}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', wordBreak: 'break-word' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   {user?.email || 'citizen-guest@ndnp-mpa.gov'}
                 </div>
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-4 text-[11px]"
-                style={{ borderTop: '1px solid rgba(0, 188, 212, 0.2)' }}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '10px',
+                  paddingTop: '16px',
+                  borderTop: '1px solid rgba(0, 188, 212, 0.2)',
+                  fontSize: '11px',
+                }}
               >
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Category: </span>
                   <strong style={{ color: 'var(--teal)' }}>Citizen Steward</strong>
                 </div>
-                <div className="sm:text-right">
+                <div style={{ textAlign: 'right' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Park Fee: </span>
                   <strong style={{ color: '#10b981' }}>Exempt / Resident</strong>
                 </div>

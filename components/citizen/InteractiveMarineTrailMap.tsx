@@ -16,18 +16,14 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import Link from 'next/link'
+import { useDevice } from '@/lib/device'
 import {
   RESTRICTED_MARINE_ZONE,
   CORE_DOCKYARD_ZONE,
   PARK_TRAILS,
   PARK_LANDMARKS,
-  NDNP_GEOFENCE_BOUNDS,
-  NDNP_STATUTORY_BOUNDARY_COORDS,
   evaluateGeofence,
-  isWithinNdnParkBounds,
-  clampToNdnParkBounds,
   type ZoneDefinition,
-  type ParkLandmark,
 } from '@/lib/visitor/geofence'
 import {
   UNESCO_HERITAGE_SITES,
@@ -93,7 +89,7 @@ const speciesIconMap: Record<string, L.DivIcon> = {
   'elkhorn-coral': createLucidePinIcon(Shield, '#f43f5e', '#ffffff', 30, 38),
 }
 
-// Map Controller for smooth flyTo and click handling
+// Map Controller for smooth flyTo
 function MapController({
   focusCoords,
   zoomLevel,
@@ -104,27 +100,10 @@ function MapController({
   const map = useMap()
 
   useEffect(() => {
-    map.setMaxBounds(NDNP_GEOFENCE_BOUNDS)
-    map.setMinZoom(14)
-    const enforceBounds = () => {
-      const c = map.getCenter()
-      if (!isWithinNdnParkBounds([c.lat, c.lng])) {
-        map.panInsideBounds(NDNP_GEOFENCE_BOUNDS, { animate: false })
-      }
-    }
-    map.on('moveend', enforceBounds)
-    map.on('zoomend', enforceBounds)
-    return () => {
-      map.off('moveend', enforceBounds)
-      map.off('zoomend', enforceBounds)
-    }
-  }, [map])
-
-  useEffect(() => {
     if (focusCoords) {
-      map.flyTo(clampToNdnParkBounds(focusCoords), zoomLevel, {
+      map.flyTo(focusCoords, zoomLevel, {
         animate: true,
-        duration: 1.2,
+        duration: 1.1,
       })
     }
   }, [focusCoords, zoomLevel, map])
@@ -141,8 +120,10 @@ interface InteractiveMarineTrailMapProps {
 export default function InteractiveMarineTrailMap({
   showDrawer = true,
   initialDrawerOpen = true,
-  mapHeight = '100%',
 }: InteractiveMarineTrailMapProps) {
+  const { isPhone, isTablet, orientation, mounted } = useDevice()
+  const useOverlayDrawer = isPhone || (isTablet && orientation === 'portrait')
+
   const [mapCenter] = useState<[number, number]>([17.0065, -61.7645])
   const [currentZoom] = useState<number>(15)
   const [selectedFocus, setSelectedFocus] = useState<[number, number] | null>(null)
@@ -157,20 +138,24 @@ export default function InteractiveMarineTrailMap({
   const [showTrails, setShowTrails] = useState<boolean>(true)
   const [showLandmarks, setShowLandmarks] = useState<boolean>(true)
   const [showSpeciesHabitats, setShowSpeciesHabitats] = useState<boolean>(true)
+  const [showFilterMenu, setShowFilterMenu] = useState<boolean>(true)
 
   // Offline Caching State
   const [isCaching, setIsCaching] = useState<boolean>(false)
   const [cachedStatus, setCachedStatus] = useState<string | null>(null)
   const [isOfflineReady, setIsOfflineReady] = useState<boolean>(false)
 
-  // Drawer Panel State (starts closed below md so mobile map has full width)
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
+  // Drawer Panel State (adaptive: collapsed by default on phones/portrait tablets)
+  const userToggledDrawerRef = useRef(false)
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(showDrawer && initialDrawerOpen)
 
   useEffect(() => {
-    if (showDrawer && initialDrawerOpen && typeof window !== 'undefined' && window.innerWidth >= 768) {
-      setIsDrawerOpen(true)
+    if (!mounted) return
+    if (!userToggledDrawerRef.current) {
+      setIsDrawerOpen(showDrawer && initialDrawerOpen && !useOverlayDrawer)
     }
-  }, [showDrawer, initialDrawerOpen])
+    setShowFilterMenu(!isPhone)
+  }, [mounted, showDrawer, initialDrawerOpen, useOverlayDrawer, isPhone])
 
   // Check offline map status on load
   useEffect(() => {
@@ -181,8 +166,9 @@ export default function InteractiveMarineTrailMap({
 
   // Geolocation Handler
   const handleLocateMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.')
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      setCachedStatus('Geolocation is not supported by your browser.')
+      setTimeout(() => setCachedStatus(null), 4000)
       return
     }
     setIsLocating(true)
@@ -190,28 +176,16 @@ export default function InteractiveMarineTrailMap({
       (pos) => {
         setIsLocating(false)
         const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude]
-        if (!isWithinNdnParkBounds(coords)) {
-          const parkDefault: [number, number] = [17.0076, -61.7644]
-          setUserLocation(null)
-          setSelectedFocus(parkDefault)
-          setFocusZoom(15)
-          setActiveGeofenceAlert(null)
-          setCachedStatus('Outside NDNP Geofence — map view remains locked to park boundary.')
-          setTimeout(() => setCachedStatus(null), 5000)
-          return
-        }
         setUserLocation(coords)
         setSelectedFocus(coords)
         setFocusZoom(16)
 
-        // Evaluate Geofence
         const zone = evaluateGeofence(coords)
         setActiveGeofenceAlert(zone)
       },
       (err) => {
         setIsLocating(false)
         console.warn('Geolocation warning, simulating park dockyard position:', err)
-        // Fallback simulation inside Nelson's Dockyard
         const simCoords: [number, number] = [17.0076, -61.7644]
         setUserLocation(simCoords)
         setSelectedFocus(simCoords)
@@ -264,16 +238,14 @@ export default function InteractiveMarineTrailMap({
   }, [])
 
   return (
-    <div style={{ display: 'flex', width: '100%', height: mapHeight, position: 'relative', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
+    <div className="map-shell-root" style={{ display: 'flex', width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
       {/* MAP VIEW CONTAINER */}
-      <div style={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden', isolation: 'isolate', zIndex: 0 }}>
+      <div style={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden' }}>
         <MapContainer
           center={mapCenter}
           zoom={currentZoom}
-          minZoom={14}
+          minZoom={3}
           maxZoom={19}
-          maxBounds={NDNP_GEOFENCE_BOUNDS}
-          maxBoundsViscosity={1.0}
           zoomControl={false}
           style={{ height: '100%', width: '100%', background: '#0f172a' }}
         >
@@ -286,42 +258,6 @@ export default function InteractiveMarineTrailMap({
             maxZoom={19}
             errorTileUrl={OFFLINE_FALLBACK_TILE_DATA_URL}
           />
-
-          {/* Outer Exclusion Mask outside NDNP Boundary */}
-          <Polygon
-            positions={[
-              [
-                [18.0, -63.0],
-                [18.0, -60.5],
-                [16.0, -60.5],
-                [16.0, -63.0],
-              ],
-              NDNP_STATUTORY_BOUNDARY_COORDS,
-            ]}
-            pathOptions={{
-              stroke: false,
-              fillColor: '#020b14',
-              fillOpacity: 0.45,
-            }}
-            interactive={false}
-          />
-
-          {/* 0. STATUTORY PARK GEOFENCE BOUNDARY (OUTER PERIMETER) */}
-          <Polygon
-            positions={NDNP_STATUTORY_BOUNDARY_COORDS}
-            pathOptions={{
-              color: '#00bcd4',
-              weight: 2,
-              dashArray: '8, 6',
-              fillColor: '#00bcd4',
-              fillOpacity: 0.03,
-            }}
-          >
-            <Tooltip sticky>
-              <div style={{ fontWeight: 800, color: '#00bcd4' }}>🛡️ NDNP Statutory Park Boundary</div>
-              <div style={{ fontSize: '11px', color: '#cbd5e1' }}>120 km² Marine Protected Area &amp; UNESCO Heritage</div>
-            </Tooltip>
-          </Polygon>
 
           {/* 1. RESTRICTED MARINE ZONE (RED POLYGON) */}
           {showMarineZones && (
@@ -686,7 +622,15 @@ export default function InteractiveMarineTrailMap({
 
         {/* FLOATING MAP TOOLBAR & CONTROLS */}
         <div
-          className="absolute top-3 left-3 z-[20] flex flex-col gap-2"
+          style={{
+            position: 'absolute',
+            top: isPhone ? '10px' : '16px',
+            left: isPhone ? '10px' : '16px',
+            zIndex: 20,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
         >
           {/* Layer and Base Map Controls */}
           <div
@@ -694,20 +638,20 @@ export default function InteractiveMarineTrailMap({
               background: 'var(--surface)',
               border: '1px solid var(--border)',
               borderRadius: '10px',
-              padding: '5px',
+              padding: '6px',
               boxShadow: 'var(--card-shadow)',
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
-              width: 'fit-content',
             }}
           >
             {/* Locate Me */}
             <button
               onClick={handleLocateMe}
-              title="Pin live GPS location & evaluate geofence"
-              className="w-10 h-10 sm:w-9 sm:h-9"
+              title="Pin live GPS location"
               style={{
+                width: isPhone ? '40px' : '36px',
+                height: isPhone ? '40px' : '36px',
                 borderRadius: '8px',
                 background: userLocation ? 'rgba(0,188,212,0.15)' : 'var(--surface2)',
                 border: userLocation ? '1px solid var(--teal)' : '1px solid var(--border)',
@@ -725,8 +669,9 @@ export default function InteractiveMarineTrailMap({
             <button
               onClick={handleSaveOffline}
               title="Save map region offline"
-              className="w-10 h-10 sm:w-9 sm:h-9"
               style={{
+                width: isPhone ? '40px' : '36px',
+                height: isPhone ? '40px' : '36px',
                 borderRadius: '8px',
                 background: isOfflineReady ? 'rgba(16,185,129,0.15)' : 'var(--surface2)',
                 border: isOfflineReady ? '1px solid #10b981' : '1px solid var(--border)',
@@ -739,102 +684,140 @@ export default function InteractiveMarineTrailMap({
             >
               {isCaching ? <RefreshCw size={18} className="animate-spin" /> : <Download size={18} />}
             </button>
+
+            {/* Toggle layer checkboxes on phone */}
+            <button
+              type="button"
+              onClick={() => setShowFilterMenu(prev => !prev)}
+              title="Toggle map layers"
+              style={{
+                width: isPhone ? '40px' : '36px',
+                height: isPhone ? '40px' : '36px',
+                borderRadius: '8px',
+                background: showFilterMenu ? 'rgba(0,188,212,0.15)' : 'var(--surface2)',
+                border: showFilterMenu ? '1px solid var(--teal)' : '1px solid var(--border)',
+                color: showFilterMenu ? 'var(--teal)' : 'var(--text)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Layers size={18} />
+            </button>
           </div>
 
           {/* Quick Filter Pill Group */}
-          <div
-            className="hidden sm:flex flex-col gap-1"
-            style={{
-              background: 'rgba(15, 23, 42, 0.85)',
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: '10px',
-              padding: '6px 8px',
-              color: '#ffffff',
-              fontSize: '11px',
-              fontWeight: 600,
-            }}
-          >
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={showMarineZones}
-                onChange={(e) => setShowMarineZones(e.target.checked)}
-                style={{ accentColor: '#ef4444' }}
-              />
-              <span style={{ color: '#ef4444' }}>Marine Zones</span>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={showTrails}
-                onChange={(e) => setShowTrails(e.target.checked)}
-                style={{ accentColor: '#10b981' }}
-              />
-              <span style={{ color: '#10b981' }}>Trails (Gold/Green)</span>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={showLandmarks}
-                onChange={(e) => setShowLandmarks(e.target.checked)}
-                style={{ accentColor: '#00bcd4' }}
-              />
-              <span style={{ color: '#00bcd4' }}>Landmarks</span>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={showSpeciesHabitats}
-                onChange={(e) => setShowSpeciesHabitats(e.target.checked)}
-                style={{ accentColor: '#f59e0b' }}
-              />
-              <span style={{ color: '#f59e0b' }}>Species Habitats</span>
-            </label>
-          </div>
+          {showFilterMenu && (
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.88)',
+                backdropFilter: 'blur(8px)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: '10px',
+                padding: '8px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                color: '#ffffff',
+                fontSize: '11px',
+                fontWeight: 600,
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showMarineZones}
+                  onChange={(e) => setShowMarineZones(e.target.checked)}
+                  style={{ accentColor: '#ef4444' }}
+                />
+                <span style={{ color: '#ef4444' }}>Marine Zones</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showTrails}
+                  onChange={(e) => setShowTrails(e.target.checked)}
+                  style={{ accentColor: '#10b981' }}
+                />
+                <span style={{ color: '#10b981' }}>Trails</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showLandmarks}
+                  onChange={(e) => setShowLandmarks(e.target.checked)}
+                  style={{ accentColor: '#00bcd4' }}
+                />
+                <span style={{ color: '#00bcd4' }}>Landmarks</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showSpeciesHabitats}
+                  onChange={(e) => setShowSpeciesHabitats(e.target.checked)}
+                  style={{ accentColor: '#f59e0b' }}
+                />
+                <span style={{ color: '#f59e0b' }}>Species</span>
+              </label>
+            </div>
+          )}
         </div>
 
-        {/* TOP RIGHT: GUIDES DRAWER TOGGLE BUTTON (MOBILE / DESKTOP) */}
-        <div className="absolute top-3 right-3 md:top-14 z-[20] flex gap-2">
-          <button
-            onClick={() => setIsDrawerOpen(!isDrawerOpen)}
-            className="min-h-[42px] sm:min-h-[36px] px-3 sm:px-3.5 py-2 rounded-[10px] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              color: 'var(--text)',
-              boxShadow: 'var(--card-shadow)',
-            }}
-          >
-            <Compass size={15} color="var(--teal)" />
-            <span className="hidden sm:inline">{isDrawerOpen ? 'Hide Guides' : 'Heritage & Species Guides'}</span>
-            <span className="sm:hidden">{isDrawerOpen ? 'Hide Guides' : 'Guides'}</span>
-          </button>
-        </div>
+        {/* TOP RIGHT: GUIDES DRAWER TOGGLE BUTTON */}
+        {showDrawer && (
+          <div style={{ position: 'absolute', top: isPhone ? '10px' : '16px', right: isPhone ? '10px' : '16px', zIndex: 20, display: 'flex', gap: '8px' }}>
+            <button
+              onClick={() => {
+                userToggledDrawerRef.current = true
+                setIsDrawerOpen(!isDrawerOpen)
+              }}
+              style={{
+                padding: isPhone ? '8px 12px' : '8px 14px',
+                minHeight: isPhone ? '40px' : undefined,
+                borderRadius: '10px',
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
+                fontSize: '12px',
+                fontWeight: 700,
+                boxShadow: 'var(--card-shadow)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <Compass size={15} color="var(--teal)" />
+              <span>{isPhone ? (isDrawerOpen ? 'Hide' : 'Guides') : isDrawerOpen ? 'Hide Guides' : 'Heritage & Species Guides'}</span>
+            </button>
+          </div>
+        )}
 
         {/* NOTIFICATION STATUS TOAST */}
         {cachedStatus && (
           <div
             style={{
               position: 'absolute',
-              bottom: '24px',
+              bottom: '18px',
               left: '50%',
               transform: 'translateX(-50%)',
-              zIndex: 20,
+              zIndex: 25,
               background: '#0f172a',
               color: '#ffffff',
               border: '1px solid rgba(0,188,212,0.4)',
-              borderRadius: '24px',
-              padding: '8px 18px',
+              borderRadius: '14px',
+              padding: '8px 16px',
               fontSize: '12px',
               fontWeight: 700,
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              maxWidth: '88vw',
               boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
             }}
           >
-            <CheckCircle2 size={16} color="#10b981" />
+            <CheckCircle2 size={16} color="#10b981" style={{ flexShrink: 0 }} />
             <span>{cachedStatus}</span>
           </div>
         )}
@@ -844,12 +827,12 @@ export default function InteractiveMarineTrailMap({
           <div
             style={{
               position: 'absolute',
-              top: '80px',
+              top: isPhone ? '62px' : '74px',
               left: '50%',
               transform: 'translateX(-50%)',
-              zIndex: 20,
-              maxWidth: '90%',
-              width: '460px',
+              zIndex: 25,
+              maxWidth: '92%',
+              width: '440px',
               background: activeGeofenceAlert.alertLevel === 'danger' ? '#ef4444' : '#2563eb',
               color: '#ffffff',
               borderRadius: '12px',
@@ -857,18 +840,19 @@ export default function InteractiveMarineTrailMap({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: '8px',
               boxShadow: '0 6px 20px rgba(0,0,0,0.4)',
               fontSize: '12px',
               fontWeight: 700,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <AlertTriangle size={18} />
+              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
               <span>{activeGeofenceAlert.alertMessage}</span>
             </div>
             <button
               onClick={() => setActiveGeofenceAlert(null)}
-              style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px' }}
+              style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', flexShrink: 0 }}
             >
               ✕
             </button>
@@ -876,35 +860,61 @@ export default function InteractiveMarineTrailMap({
         )}
       </div>
 
-      {/* HERITAGE & MARINE GUIDES DRAWER (OVERLAY ON MOBILE, SIDEBAR ON DESKTOP) */}
+      {/* Backdrop when Guides Drawer overlays map on mobile/portrait tablet */}
+      {showDrawer && isDrawerOpen && useOverlayDrawer && (
+        <div
+          onClick={() => {
+            userToggledDrawerRef.current = true
+            setIsDrawerOpen(false)
+          }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'rgba(2, 11, 20, 0.55)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 30,
+          }}
+        />
+      )}
+
+      {/* HERITAGE & MARINE GUIDES DRAWER */}
       {showDrawer && isDrawerOpen && (
-        <>
-          <div
-            onClick={() => setIsDrawerOpen(false)}
-            className="md:hidden absolute inset-0 z-[25] bg-black/50 backdrop-blur-[2px]"
+        <div
+          style={{
+            position: useOverlayDrawer ? 'absolute' : 'relative',
+            top: useOverlayDrawer ? 0 : undefined,
+            right: useOverlayDrawer ? 0 : undefined,
+            bottom: useOverlayDrawer ? 0 : undefined,
+            width: useOverlayDrawer ? 'min(360px, 90vw)' : isTablet ? '320px' : '380px',
+            maxWidth: '100%',
+            height: '100%',
+            zIndex: 35,
+            flexShrink: 0,
+            boxShadow: '-4px 0 20px rgba(0,0,0,0.2)',
+          }}
+        >
+          <HeritageMarineGuidesDrawer
+            onSelectSite={(site) => {
+              handleSelectSite(site)
+              if (isPhone) {
+                userToggledDrawerRef.current = true
+                setIsDrawerOpen(false)
+              }
+            }}
+            onSelectSpecies={(species) => {
+              handleSelectSpecies(species)
+              if (isPhone) {
+                userToggledDrawerRef.current = true
+                setIsDrawerOpen(false)
+              }
+            }}
+            selectedId={selectedGuideId}
+            onToggleCollapse={() => {
+              userToggledDrawerRef.current = true
+              setIsDrawerOpen(false)
+            }}
           />
-          <div
-            className="absolute md:relative inset-y-0 right-0 w-[380px] max-w-[92vw] h-full z-[30] md:z-[20] shrink-0"
-            style={{ boxShadow: '-4px 0 20px rgba(0,0,0,0.22)' }}
-          >
-            <HeritageMarineGuidesDrawer
-              onSelectSite={(site) => {
-                handleSelectSite(site)
-                if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                  setIsDrawerOpen(false)
-                }
-              }}
-              onSelectSpecies={(species) => {
-                handleSelectSpecies(species)
-                if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                  setIsDrawerOpen(false)
-                }
-              }}
-              selectedId={selectedGuideId}
-              onToggleCollapse={() => setIsDrawerOpen(false)}
-            />
-          </div>
-        </>
+        </div>
       )}
     </div>
   )

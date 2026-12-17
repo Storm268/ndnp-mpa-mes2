@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import type { UserRole } from "@/lib/supabase/client";
-import { ROLE_HOME } from "@/lib/supabase/client";
+import { ROLE_HOME, resolveEffectiveRole } from "@/lib/supabase/client";
 
 const ALLOWED_ORIGINS = [
   "https://codewords.agemo.ai",
@@ -169,8 +168,8 @@ async function handleSupabaseAuth(
       .select("role")
       .eq("id", user.id)
       .single();
-    const role = profile?.role as UserRole | undefined;
-    const home = role && role in ROLE_HOME ? ROLE_HOME[role] : "/dashboard/operational";
+    const role = resolveEffectiveRole(profile?.role, user.app_metadata);
+    const home = role in ROLE_HOME ? ROLE_HOME[role] : "/dashboard/operational";
     const url = request.nextUrl.clone();
     url.pathname = home;
     const redirectRes = NextResponse.redirect(url);

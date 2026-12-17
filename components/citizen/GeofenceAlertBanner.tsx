@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { evaluateGeofence, SIMULATION_POINTS, RESTRICTED_MARINE_ZONE, type ZoneDefinition } from '@/lib/visitor/geofence'
+import { useDevice } from '@/lib/device'
 import { AlertTriangle, ShieldCheck, MapPin, Compass, X, ChevronRight, Info } from 'lucide-react'
 
 interface GeofenceAlertBannerProps {
@@ -10,6 +11,7 @@ interface GeofenceAlertBannerProps {
 }
 
 export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }: GeofenceAlertBannerProps) {
+  const { isPhone } = useDevice()
   const [coords, setCoords] = useState<[number, number] | null>(currentCoords || null)
   const coordsRef = useRef<[number, number] | null>(coords)
   coordsRef.current = coords
@@ -97,12 +99,23 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
   }
 
   return (
-    <div style={{ position: 'relative', zIndex: 90 }}>
+    <div style={{ position: 'relative', zIndex: 35 }}>
       {/* Simulation Toolbar for demo/testing */}
       <div
-        className="px-3 py-2 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] border-b border-[var(--border)] bg-[var(--surface2)] text-[var(--text-muted)]"
+        style={{
+          background: 'var(--surface2)',
+          borderBottom: '1px solid var(--border)',
+          padding: isPhone ? '6px 12px' : '6px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+          fontSize: '11px',
+          color: 'var(--text-muted)',
+        }}
       >
-        <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <Compass size={13} style={{ color: 'var(--teal)' }} />
           <span style={{ fontWeight: 600, color: 'var(--text)' }}>Geofence Radar:</span>
           <span>
@@ -119,15 +132,18 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
           )}
         </div>
 
-        {/* Simulator location pills */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Simulator location buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.4px', marginRight: '2px' }}>Test Zone:</span>
           {SIMULATION_POINTS.map((p, idx) => (
             <button
               key={p.label}
               onClick={() => setSimulationPoint(idx)}
-              className="min-h-[32px] sm:min-h-[24px] px-2.5 py-1 rounded-md text-[10px]"
               style={{
+                fontSize: '10px',
+                padding: isPhone ? '4px 9px' : '2px 8px',
+                minHeight: isPhone ? '30px' : undefined,
+                borderRadius: '6px',
                 border: '1px solid var(--border)',
                 background: isSimulating && simIndex === idx ? 'var(--teal)' : 'var(--surface)',
                 color: isSimulating && simIndex === idx ? '#fff' : 'var(--text-dim)',
@@ -143,8 +159,11 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
           {isSimulating && (
             <button
               onClick={resetToGps}
-              className="min-h-[32px] sm:min-h-[24px] px-2.5 py-1 rounded-md text-[10px]"
               style={{
+                fontSize: '10px',
+                padding: isPhone ? '4px 9px' : '2px 8px',
+                minHeight: isPhone ? '30px' : undefined,
+                borderRadius: '6px',
                 border: '1px solid rgba(0,188,212,0.4)',
                 background: 'rgba(0,188,212,0.1)',
                 color: 'var(--teal)',
@@ -161,12 +180,17 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
       {/* Amber/Red Alert Banner for Restricted or Regulated Zones */}
       {activeZone && !isDismissed && (
         <div
-          className="px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-white"
           style={{
             background:
               activeZone.status === 'RESTRICTED'
                 ? 'linear-gradient(90deg, rgba(239,68,68,0.92), rgba(185,28,28,0.95))'
                 : 'linear-gradient(90deg, rgba(59,130,246,0.92), rgba(29,78,216,0.95))',
+            color: '#ffffff',
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
             boxShadow: '0 4px 14px rgba(0,0,0,0.2)',
             animation: 'fadeIn 200ms ease-out',
           }}
@@ -198,16 +222,15 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <button
               onClick={() => setShowRulesModal(true)}
-              className="min-h-[36px] sm:min-h-[30px]"
               style={{
                 background: '#ffffff',
                 color: activeZone.status === 'RESTRICTED' ? '#dc2626' : '#2563eb',
                 border: 'none',
                 borderRadius: '6px',
-                padding: '6px 12px',
+                padding: '5px 12px',
                 fontSize: '11px',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -222,11 +245,12 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
             </button>
             <button
               onClick={() => setIsDismissed(true)}
-              className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px]"
               style={{
                 background: 'rgba(255,255,255,0.2)',
                 border: 'none',
                 borderRadius: '6px',
+                width: '26px',
+                height: '26px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -244,20 +268,38 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
       {/* Rules Modal */}
       {showRulesModal && activeZone && (
         <div
-          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-2.5 sm:p-5"
           style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1800,
             background: 'rgba(0,0,0,0.65)',
             backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: isPhone ? 'flex-end' : 'center',
+            justifyContent: 'center',
+            padding: isPhone ? 0 : '20px',
           }}
         >
           <div
-            className="w-full max-w-[520px] max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-            style={{ boxShadow: '0 20px 40px rgba(0,0,0,0.35)' }}
+            className={isPhone ? 'pb-safe' : undefined}
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: isPhone ? '18px 18px 0 0' : '16px',
+              maxWidth: '520px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
+            }}
           >
             <div
-              className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between shrink-0"
               style={{
+                padding: '16px 20px',
                 background: activeZone.status === 'RESTRICTED' ? 'rgba(239,68,68,0.1)' : 'rgba(59,130,246,0.1)',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -268,14 +310,13 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
               </div>
               <button
                 onClick={() => setShowRulesModal(false)}
-                aria-label="Close rules"
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-transparent border-0 text-[var(--text-muted)] cursor-pointer text-lg"
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '18px' }}
               >
                 ✕
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 overflow-y-auto flex-1">
+            <div style={{ padding: '20px', maxHeight: '70vh', overflowY: 'auto' }}>
               <div style={{ marginBottom: '16px', fontSize: '13px', color: 'var(--text-dim)', lineHeight: 1.6 }}>
                 Under the <strong>Nelson&apos;s Dockyard National Park (MPA) Regulations</strong>, this area is subjected to strict conservation measures:
               </div>
@@ -323,11 +364,19 @@ export default function GeofenceAlertBanner({ onLocationUpdate, currentCoords }:
                 </div>
               )}
 
-              <div className="flex justify-end gap-2.5">
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                 <button
                   onClick={() => setShowRulesModal(false)}
-                  className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto px-5 py-2 rounded-lg text-xs font-bold text-white border-0 cursor-pointer"
-                  style={{ background: 'var(--teal)' }}
+                  style={{
+                    background: 'var(--teal)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '8px 18px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
                 >
                   I Understand & Comply
                 </button>
