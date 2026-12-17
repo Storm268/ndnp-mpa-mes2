@@ -8,14 +8,19 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   experimental: {
-    optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
+    optimizePackageImports: ["lucide-react", "recharts", "framer-motion", "date-fns"],
+    turbopackFileSystemCacheForBuild: true,
+    memoryBasedWorkersCount: true,
+    staticGenerationMaxConcurrency: 2,
   },
   outputFileTracingExcludes: {
     "*": [
       ".next/cache/**",
       ".next/dev/**",
+      ".next/turbopack/**",
       ".aistudio/**",
       "public/assets/aistudio/**",
+      "tsconfig.tsbuildinfo",
       "node_modules/@swc/core-*/**",
       "node_modules/esbuild/**",
       "node_modules/typescript/**",
